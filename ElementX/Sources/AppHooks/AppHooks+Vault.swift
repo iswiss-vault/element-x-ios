@@ -37,6 +37,21 @@ struct VaultCompoundHook: CompoundHookProtocol {
         uiColors.override(\.bgCanvasDefaultLevel1, with: canvas)
         uiColors.override(\.bgSubtleSecondary, with: surface)
 
+        // Subtle gradient ("bloom" behind nav bars, etc.): Element green -> Vault bordeaux,
+        // fading out (stop6 stays transparent).
+        let bloomAlphas: [CGFloat] = [0.22, 0.16, 0.11, 0.06, 0.03]
+        let bloomColorPaths: [KeyPath<CompoundColorTokens, Color>] = [
+            \.gradientSubtleStop1, \.gradientSubtleStop2, \.gradientSubtleStop3, \.gradientSubtleStop4, \.gradientSubtleStop5
+        ]
+        let bloomUIPaths: [KeyPath<CompoundUIColorTokens, UIColor>] = [
+            \.gradientSubtleStop1, \.gradientSubtleStop2, \.gradientSubtleStop3, \.gradientSubtleStop4, \.gradientSubtleStop5
+        ]
+        for (index, alpha) in bloomAlphas.enumerated() {
+            let tint = VaultColor.dynamicAlpha(light: 0x6B1F2A, dark: 0xA53A4B, alpha: alpha)
+            colors.override(bloomColorPaths[index], with: Color(tint))
+            uiColors.override(bloomUIPaths[index], with: tint)
+        }
+
         colors.override(\.bgAccentRest, with: Color(accentRest))
         colors.override(\.bgAccentHovered, with: Color(accentHovered))
         colors.override(\.bgAccentPressed, with: Color(accentPressed))
@@ -73,6 +88,15 @@ private enum VaultColor {
     /// main thread (e.g. HDR colour resolution), so it must not be `@MainActor`-isolated.
     nonisolated static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
         UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) }
+    }
+
+    /// Same as `dynamic` but applies `alpha` inside the provider closure so the
+    /// result stays adaptive (withAlphaComponent on a dynamic colour would flatten it).
+    nonisolated static func dynamicAlpha(light: UInt32, dark: UInt32, alpha: CGFloat) -> UIColor {
+        UIColor { trait in
+            let base = trait.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light)
+            return base.withAlphaComponent(alpha)
+        }
     }
 }
 
