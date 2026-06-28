@@ -9,17 +9,20 @@
 import SwiftUI
 
 struct FormattedBodyText: View {
+    @Environment(\.vaultBubbleIsOutgoing) private var vaultBubbleIsOutgoing
+
     private let attributedString: AttributedString
     private let trailingReservedSize: CGSize
     private let boostFontSize: Bool
-    
-    private let defaultAttributesContainer: AttributeContainer = {
+
+    private var defaultAttributesContainer: AttributeContainer {
         var container = AttributeContainer()
         // Equivalent to compound's bodyLG
         container.font = UIFont.preferredFont(forTextStyle: .body)
-        container.foregroundColor = UIColor.compound.textPrimary
+        // Vault: ivory text on the bordeaux outgoing bubble.
+        container.foregroundColor = vaultBubbleIsOutgoing ? VaultPalette.onBordeauxUI : UIColor.compound.textPrimary
         return container
-    }()
+    }
     
     private var attributedComponents: [AttributedStringBuilderComponent] {
         var adjustedAttributedString = attributedString
@@ -52,7 +55,7 @@ struct FormattedBodyText: View {
     
     var body: some View {
         layout
-            .tint(.compound.textLinkExternal)
+            .tint(vaultBubbleIsOutgoing ? VaultPalette.linkOnBordeaux : .compound.textLinkExternal)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(attributedString))
     }

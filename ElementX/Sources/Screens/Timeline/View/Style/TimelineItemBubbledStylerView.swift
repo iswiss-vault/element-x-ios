@@ -183,6 +183,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             .bubbleBackground(isOutgoing: timelineItem.isOutgoing,
                               insets: timelineItem.bubbleInsets,
                               color: timelineItem.bubbleBackgroundColor)
+            .environment(\.vaultBubbleIsOutgoing, timelineItem.isOutgoing)
     }
     
     var contentWithReply: some View {
@@ -233,7 +234,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
 
 private extension EventBasedTimelineItemProtocol {
     var bubbleBackgroundColor: Color? {
-        let defaultColor: Color = isOutgoing ? .compound._bgBubbleOutgoing : .compound._bgBubbleIncoming
+        let defaultColor: Color = isOutgoing ? VaultPalette.bordeaux : .compound._bgBubbleIncoming
         
         switch self {
         case is ImageRoomTimelineItem, is VideoRoomTimelineItem:

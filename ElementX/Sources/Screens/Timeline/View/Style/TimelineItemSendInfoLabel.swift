@@ -54,8 +54,18 @@ private struct TimelineItemSendInfoModifier: ViewModifier {
 
 /// The label shown for a timeline item with info about it's timestamp and various other indicators.
 private struct TimelineItemSendInfoLabel: View {
+    @Environment(\.vaultBubbleIsOutgoing) private var vaultBubbleIsOutgoing
+
     let sendInfo: TimelineItemSendInfo
-    
+
+    /// Muted-ivory timestamp inside the bordeaux outgoing bubble; unchanged for error states.
+    private var resolvedForegroundStyle: Color {
+        if vaultBubbleIsOutgoing, sendInfo.status == nil {
+            return VaultPalette.onBordeauxSecondary
+        }
+        return sendInfo.foregroundStyle
+    }
+
     var statusIcon: KeyPath<CompoundIcons, Image>? {
         switch sendInfo.status {
         case .sendingFailed: \.errorSolid
@@ -108,7 +118,7 @@ private struct TimelineItemSendInfoLabel: View {
             }
         }
         .font(.compound.bodyXS)
-        .foregroundStyle(sendInfo.foregroundStyle)
+        .foregroundStyle(resolvedForegroundStyle)
     }
 }
 

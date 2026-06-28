@@ -42,13 +42,15 @@ struct EncryptedRoomTimelineView: View {
 }
 
 struct RoomTimelineViewPlaceholderLabelStyle: LabelStyle {
+    @Environment(\.vaultBubbleIsOutgoing) private var vaultBubbleIsOutgoing
+
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .top, spacing: 8) {
             configuration.icon
-                .foregroundColor(.compound.iconSecondary)
+                .foregroundColor(vaultBubbleIsOutgoing ? VaultPalette.onBordeauxSecondary : .compound.iconSecondary)
             configuration.title
                 .font(.compound.bodyLG.italic())
-                .foregroundColor(.compound.textSecondary)
+                .foregroundColor(vaultBubbleIsOutgoing ? VaultPalette.onBordeaux : .compound.textSecondary)
         }
         .padding(.horizontal, 4)
     }
