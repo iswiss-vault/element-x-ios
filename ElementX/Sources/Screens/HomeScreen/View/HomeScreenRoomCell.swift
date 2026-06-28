@@ -103,10 +103,14 @@ struct HomeScreenRoomCell: View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             ZStack(alignment: .topLeading) {
                 // Hidden text with 2 lines to maintain consistent height, scaling with dynamic text.
-                Text(" \n ")
-                    .lastMessageFormatting(hasFailed: false)
-                    .hidden()
-                    .environment(\.redactionReasons, []) // Always maintain consistent height
+                // Vault: only reserve the preview height when there is a preview, so rooms with no
+                // last message keep the name vertically centred against the avatar.
+                if room.displayedLastMessage != nil {
+                    Text(" \n ")
+                        .lastMessageFormatting(hasFailed: false)
+                        .hidden()
+                        .environment(\.redactionReasons, []) // Always maintain consistent height
+                }
                 
                 HStack(alignment: .top, spacing: 4.0) {
                     switch room.lastMessageState {
