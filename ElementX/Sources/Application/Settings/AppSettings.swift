@@ -252,8 +252,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     let oAuthStaticRegistrations: [URL: String] = ["https://id.thirdroom.io/realms/thirdroom": "elementx"]
     /// The redirect URL used for OAuth. For the normal case we don't actually need the bundle ID as the web authentication session handles the redirect internally.
     /// However in the case where MAS sends the user to an external app, we need to make sure that the system will open the correct variant of the app (e.g. Nightly).
-    /// TODO Vault: deve stare sullo stesso dominio dell'OIDC/MAS (auth.iswissvault.com) E richiede apple-app-site-association (webcredentials) + entitlement associated domains. Cambiare insieme al blocco "associated domains", altrimenti il login OIDC si rompe. Lasciato su element.io finché quel blocco non è pronto.
-    private(set) nonisolated(unsafe) var oAuthRedirectURL: URL! = URL(string: "https://element.io/oauth/ios/\(InfoPlistReader.main.bundleIdentifier)")
+    /// Vault: callback HTTPS su app.iswissvault.com — richiede l'apple-app-site-association (webcredentials: NY2727H9QA.ch.iswiss.vault) servito su quel dominio + l'entitlement `webcredentials:app.iswissvault.com`.
+    private(set) nonisolated(unsafe) var oAuthRedirectURL: URL! = URL(string: "https://app.iswissvault.com/oauth/ios/\(InfoPlistReader.main.bundleIdentifier)")
     
     var oAuthConfiguration: OAuthConfiguration {
         OAuthConfiguration(clientName: InfoPlistReader.main.bundleDisplayName,
