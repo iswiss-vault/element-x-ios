@@ -1,10 +1,11 @@
 settings:
-  APP_DISPLAY_NAME: Element X
-  PRODUCTION_APP_NAME: Element
-  APP_GROUP_IDENTIFIER: group.io.element
-  BASE_BUNDLE_IDENTIFIER: io.element.elementx
+  APP_DISPLAY_NAME: Vault
+  PRODUCTION_APP_NAME: Vault
+  APP_GROUP_IDENTIFIER: group.ch.iswiss.vault
+  BASE_BUNDLE_IDENTIFIER: ch.iswiss.vault
   ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: "colors/accent-color"
-  DEVELOPMENT_TEAM: 7J4U792NQT
+  # TODO: impostare l'Apple Developer Team ID di iSwiss prima del primo build/signing.
+  DEVELOPMENT_TEAM: ""
 
   # Optional configuration to load accounts from Element Classic.
   CLASSIC_APP_GROUP_IDENTIFIER: group.im.vector
