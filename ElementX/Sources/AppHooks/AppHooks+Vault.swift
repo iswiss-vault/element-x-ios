@@ -27,6 +27,16 @@ struct VaultCompoundHook: CompoundHookProtocol {
         let accentHovered = VaultColor.dynamic(light: 0x5C1B24, dark: 0xB85060)
         let accentPressed = VaultColor.dynamic(light: 0x4D161E, dark: 0x8A2F3D)
 
+        // Ivory canvas + warm surfaces (never pure white / pure black).
+        let canvas = VaultColor.dynamic(light: 0xFAF7F2, dark: 0x1A1614)
+        let surface = VaultColor.dynamic(light: 0xF0E9DD, dark: 0x252220)
+        colors.override(\.bgCanvasDefault, with: Color(canvas))
+        colors.override(\.bgCanvasDefaultLevel1, with: Color(canvas))
+        colors.override(\.bgSubtleSecondary, with: Color(surface))
+        uiColors.override(\.bgCanvasDefault, with: canvas)
+        uiColors.override(\.bgCanvasDefaultLevel1, with: canvas)
+        uiColors.override(\.bgSubtleSecondary, with: surface)
+
         colors.override(\.bgAccentRest, with: Color(accentRest))
         colors.override(\.bgAccentHovered, with: Color(accentHovered))
         colors.override(\.bgAccentPressed, with: Color(accentPressed))
@@ -34,6 +44,11 @@ struct VaultCompoundHook: CompoundHookProtocol {
         colors.override(\.bgActionPrimaryRest, with: Color(accentRest))
         colors.override(\.bgActionPrimaryHovered, with: Color(accentHovered))
         colors.override(\.bgActionPrimaryPressed, with: Color(accentPressed))
+        // Text/icons on the solid bordeaux buttons must stay ivory in both modes
+        // (Element's dark value was dark, intended for its near-white dark button).
+        let onBordeaux = VaultColor.dynamic(light: 0xF0E9DD, dark: 0xF0E9DD)
+        colors.override(\.textOnSolidPrimary, with: Color(onBordeaux))
+        uiColors.override(\.textOnSolidPrimary, with: onBordeaux)
         colors.override(\.iconAccentPrimary, with: Color(accentRest))
         colors.override(\.iconAccentTertiary, with: Color(accentRest))
         colors.override(\.textActionAccent, with: Color(accentRest))
