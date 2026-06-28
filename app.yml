@@ -4,8 +4,8 @@ settings:
   APP_GROUP_IDENTIFIER: group.ch.iswiss.vault
   BASE_BUNDLE_IDENTIFIER: ch.iswiss.vault
   ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: "colors/accent-color"
-  # TODO: impostare l'Apple Developer Team ID di iSwiss prima del primo build/signing.
-  DEVELOPMENT_TEAM: ""
+  # Apple Developer Team ID di iSwiss Inc.
+  DEVELOPMENT_TEAM: NY2727H9QA
 
   # Optional configuration to load accounts from Element Classic.
   CLASSIC_APP_GROUP_IDENTIFIER: group.im.vector
