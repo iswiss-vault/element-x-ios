@@ -69,13 +69,15 @@ struct VaultCompoundHook: CompoundHookProtocol {
 
 private enum VaultColor {
     /// Builds a light/dark adaptive `UIColor` from two RGB hex values.
-    static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
+    /// `nonisolated` is required: UIKit resolves the dynamic provider closure off the
+    /// main thread (e.g. HDR colour resolution), so it must not be `@MainActor`-isolated.
+    nonisolated static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
         UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) }
     }
 }
 
 private extension UIColor {
-    convenience init(rgb: UInt32) {
+    nonisolated convenience init(rgb: UInt32) {
         self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255,
                   green: CGFloat((rgb >> 8) & 0xFF) / 255,
                   blue: CGFloat(rgb & 0xFF) / 255,
