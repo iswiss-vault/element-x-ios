@@ -1096,9 +1096,11 @@
 "screen_onboarding_sign_in_with_qr_code" = "Sign in with QR code";
 "screen_onboarding_sign_up" = "Create account";
 "screen_onboarding_welcome_back" = "Welcome back";
-"screen_onboarding_welcome_message" = "Swiss privacy. Vault by iSwiss.";
-"screen_onboarding_welcome_subtitle" = "Swiss privacy. Vault by iSwiss.";
-"screen_onboarding_welcome_title" = "End-to-end encrypted messaging";
+"screen_onboarding_welcome_message" = "Conversations, secured.";
+"screen_onboarding_welcome_subtitle" = "Conversations, secured.";
+"screen_onboarding_welcome_title" = "Welcome to Vault";
+"screen_onboarding_use_invite_code" = "Use your invite code";
+"screen_onboarding_sign_in_to_your_account" = "Sign in to your account";
 "screen_pinned_timeline_empty_state_description" = "Press on a message and choose “%1$@” to include here.";
 "screen_pinned_timeline_empty_state_headline" = "Pin important messages so that they can be easily discovered";
 "screen_pinned_timeline_screen_title_empty" = "Pinned messages";
@@ -1707,3 +1709,6 @@
 "sealed_document_opening" = "Opening…";
 "sealed_document_wrong_code" = "Wrong code. Please try again.";
 "sealed_document_open_error" = "Couldn't open the document.";
+
+"vault_delivered" = "Delivered";
+"vault_read" = "Read";

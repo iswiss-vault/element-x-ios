@@ -31,20 +31,18 @@ struct AuthenticationStartScreen: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Spacer()
-                        .frame(height: UIConstants.spacerHeight(in: geometry))
-                    
+                    // Vault — centre the hero in the space above the actions, which stay anchored low.
+                    Spacer(minLength: 24)
+
                     content
                         .frame(width: geometry.size.width)
                         .accessibilityIdentifier(A11yIdentifiers.authenticationStartScreen.hidden)
-                    
+
+                    Spacer(minLength: 24)
+
                     buttons
                         .frame(width: geometry.size.width)
-                        .padding(.bottom, geometry.safeAreaInsets.bottom > 0 ? 0 : 16)
-                        .padding(.top, 8)
-                    
-                    Spacer()
-                        .frame(height: UIConstants.spacerHeight(in: geometry))
+                        .padding(.bottom, geometry.safeAreaInsets.bottom > 0 ? 16 : 24)
                 }
                 .frame(minHeight: geometry.size.height)
             }
@@ -62,64 +60,51 @@ struct AuthenticationStartScreen: View {
     }
     
     var content: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            
+        VStack(spacing: 28) {
             if verticalSizeClass == .regular {
-                Spacer()
-                
-                AuthenticationStartLogo(hideBrandChrome: context.viewState.hideBrandChrome,
-                                        isOnGradient: !context.viewState.hideBrandChrome)
+                // Vault — clean logo mark floating on the gradient with a soft bordeaux glow,
+                // no container box.
+                Image(asset: Asset.Images.appLogo)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 140, height: 140)
+                    .shadow(color: VaultPalette.bordeaux.opacity(0.28), radius: 32, y: 16)
+                    .accessibilityHidden(true)
             }
-            
-            Spacer()
-            
+
             if !context.viewState.hideBrandChrome {
-                VStack(spacing: 8) {
+                VStack(spacing: 10) {
                     Text(L10n.screenOnboardingWelcomeTitle)
-                        .font(.compound.headingLGBold)
+                        .font(.compound.headingXLBold)
                         .foregroundColor(.compound.textPrimary)
                         .multilineTextAlignment(.center)
                     Text(L10n.screenOnboardingWelcomeMessage(InfoPlistReader.main.productionAppName))
                         .font(.compound.bodyLG)
-                        .foregroundColor(.compound.textPrimary)
+                        .foregroundColor(.compound.textSecondary)
                         .multilineTextAlignment(.center)
                 }
-                .padding()
                 .fixedSize(horizontal: false, vertical: true)
             }
-            
-            Spacer()
         }
-        .padding(.bottom)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 24)
         .readableFrame()
     }
     
     /// The main action buttons.
     var buttons: some View {
         VStack(spacing: 16) {
-            if context.viewState.showQRCodeLoginButton {
-                Button { context.send(viewAction: .loginWithQR) } label: {
-                    Label(L10n.screenOnboardingSignInWithQrCode, icon: \.qrCode)
-                }
-                .buttonStyle(.compound(.primary))
-                .accessibilityIdentifier(A11yIdentifiers.authenticationStartScreen.signInWithQr)
-            }
-            
-            Button { context.send(viewAction: .login) } label: {
-                Text(context.viewState.loginButtonTitle)
+            // Vault — onboarding offers an invite-code registration and a plain sign-in, matching Android.
+            Button { context.send(viewAction: .register) } label: {
+                Text(L10n.tr("Localizable", "screen_onboarding_use_invite_code"))
             }
             .buttonStyle(.compound(.primary))
-            .accessibilityIdentifier(A11yIdentifiers.authenticationStartScreen.signIn)
-            
-            if context.viewState.showCreateAccountButton {
-                Button { context.send(viewAction: .register) } label: {
-                    Text(L10n.screenCreateAccountTitle)
-                }
-                .buttonStyle(.compound(.tertiary))
+
+            Button { context.send(viewAction: .login) } label: {
+                Text(L10n.tr("Localizable", "screen_onboarding_sign_in_to_your_account"))
             }
-            
+            .buttonStyle(.compound(.secondary))
+            .accessibilityIdentifier(A11yIdentifiers.authenticationStartScreen.signIn)
+
             versionText
                 .font(.compound.bodySM)
                 .foregroundColor(.compound.textSecondary)

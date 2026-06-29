@@ -1092,9 +1092,11 @@
 "screen_onboarding_sign_in_with_qr_code" = "Accedi con codice QR";
 "screen_onboarding_sign_up" = "Crea account";
 "screen_onboarding_welcome_back" = "Bentornato";
-"screen_onboarding_welcome_message" = "Privacy svizzera. Vault by iSwiss.";
-"screen_onboarding_welcome_subtitle" = "Privacy svizzera. Vault by iSwiss.";
-"screen_onboarding_welcome_title" = "Messaggi cifrati end-to-end";
+"screen_onboarding_welcome_message" = "Conversazioni, al sicuro.";
+"screen_onboarding_welcome_subtitle" = "Conversazioni, al sicuro.";
+"screen_onboarding_welcome_title" = "Benvenuto in Vault";
+"screen_onboarding_use_invite_code" = "Usa il tuo codice invito";
+"screen_onboarding_sign_in_to_your_account" = "Accedi al tuo account";
 "screen_pinned_timeline_empty_state_description" = "Premi su un messaggio e scegli “%1$@” per includerlo qui.";
 "screen_pinned_timeline_empty_state_headline" = "Fissa i messaggi importanti così che possano essere trovati facilmente";
 "screen_pinned_timeline_screen_title_empty" = "Messaggi fissati";
@@ -1703,3 +1705,6 @@
 "sealed_document_opening" = "Apertura…";
 "sealed_document_wrong_code" = "Codice errato. Riprova.";
 "sealed_document_open_error" = "Impossibile aprire il documento.";
+
+"vault_delivered" = "Consegnato";
+"vault_read" = "Letto";

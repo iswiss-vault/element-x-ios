@@ -14,44 +14,36 @@ struct TimelineItemStatusView: View {
     let adjustedDeliveryStatus: TimelineItemDeliveryStatus?
     @EnvironmentObject private var context: TimelineViewModel.Context
     
-    private var isLastOutgoingMessage: Bool {
-        timelineItem.isOutgoing && context.viewState.timelineState.uniqueIDs.last == timelineItem.id.uniqueID
-    }
-    
     var body: some View {
         mainContent
     }
     
+    private var hasBeenRead: Bool {
+        context.viewState.showReadReceipts && !timelineItem.properties.orderedReadReceipts.isEmpty
+    }
+
     @ViewBuilder
     private var mainContent: some View {
         if context.viewState.timelineKind == .pinned {
             // Do not display any status when is a pinned events timeline
             EmptyView()
-        } else if context.viewState.showReadReceipts, !timelineItem.properties.orderedReadReceipts.isEmpty {
-            readReceipts
-        } else {
+        } else if timelineItem.isOutgoing {
+            // Vault — WhatsApp-style delivery/read indicator on our own messages (match Android).
             deliveryStatusBadge
         }
     }
-    
+
     @ViewBuilder
     var deliveryStatusBadge: some View {
         switch adjustedDeliveryStatus {
         case .sending:
             TimelineDeliveryStatusView(deliveryStatus: .sending)
         case .sent, .none:
-            if isLastOutgoingMessage {
-                // We only display the sent icon for the latest outgoing message
-                TimelineDeliveryStatusView(deliveryStatus: .sent)
-            }
+            // Grey double-check once delivered, gold double-check once read.
+            VaultDeliveryDoubleCheckView(isRead: hasBeenRead)
         case .sendingFailed:
             // Bubbles handle the case internally
             EmptyView()
         }
-    }
-    
-    var readReceipts: some View {
-        TimelineReadReceiptsView(timelineItem: timelineItem)
-            .environmentObject(context)
     }
 }

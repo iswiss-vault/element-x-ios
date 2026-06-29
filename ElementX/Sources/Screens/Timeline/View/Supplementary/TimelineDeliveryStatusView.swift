@@ -42,6 +42,34 @@ struct TimelineDeliveryStatusView: View {
     }
 }
 
+/// Vault — WhatsApp-style double-check shown on our own messages: a grey double tick once the
+/// message is delivered (accepted by the server) and a Cartier-gold double tick once it's read.
+/// Mirrors the Android `TimelineItemReadReceiptView` / `DoubleCheckIcon`.
+struct VaultDeliveryDoubleCheckView: View {
+    let isRead: Bool
+
+    private var size: CGFloat { isRead ? 20 : 16 }
+    private var tint: Color { isRead ? VaultPalette.goldDeep : .compound.iconSecondary }
+
+    var body: some View {
+        // Two overlapping checks form the double tick; the overlap stays proportional to the size.
+        let overlap = size * 5 / 16
+        ZStack(alignment: .leading) {
+            checkIcon
+            checkIcon
+                .padding(.leading, overlap)
+        }
+        .padding(2)
+        .accessibilityElement()
+        .accessibilityLabel(isRead ? L10n.tr("Localizable", "vault_read") : L10n.tr("Localizable", "vault_delivered"))
+    }
+
+    private var checkIcon: some View {
+        CompoundIcon(\.check, size: isRead ? .small : .xSmall, relativeTo: .compound.bodyMD)
+            .foregroundStyle(tint)
+    }
+}
+
 struct TimelineDeliveryStatusView_Previews: PreviewProvider, TestablePreview {
     static var previews: some View {
         VStack(spacing: 8) {

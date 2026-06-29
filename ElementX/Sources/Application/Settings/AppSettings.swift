@@ -192,8 +192,9 @@ final nonisolated class AppSettings: @unchecked Sendable {
     /// match the last part of the user ID. For example `example.com` and not `https://matrix.example.com`.
     private(set) var accountProviders = ["iswiss.ch"]
     /// Whether or not the user is allowed to manually enter their own account provider or must select from one of `defaultAccountProviders`.
-    /// TODO Vault: valutare `false` (homeserver unico iswiss.ch) — decisione di prodotto invite-only ancora aperta.
-    private(set) var allowOtherAccountProviders = true
+    /// Vault: locked to the single iswiss.ch homeserver, so sign-in goes straight to the login screen
+    /// without the server confirmation/selection steps (matching Android).
+    private(set) var allowOtherAccountProviders = false
     /// Whether the components surrounding the app brand/logo should be hidden or not
     private(set) var hideBrandChrome = false
     
