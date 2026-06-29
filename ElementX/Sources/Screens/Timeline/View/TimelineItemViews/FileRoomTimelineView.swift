@@ -12,8 +12,22 @@ import SwiftUI
 struct FileRoomTimelineView: View {
     @Environment(\.timelineContext) private var context
     let timelineItem: FileRoomTimelineItem
-    
+
+    // Vault: a sealed document is recognised by its mime type or .vault extension.
+    private var isSealed: Bool {
+        SealedDocument.isSealed(mimeType: timelineItem.content.contentType?.preferredMIMEType,
+                                fileExtension: (timelineItem.content.filename as NSString).pathExtension)
+    }
+
     var body: some View {
+        if isSealed {
+            SealedDocumentRoomTimelineView(timelineItem: timelineItem)
+        } else {
+            standardBody
+        }
+    }
+
+    private var standardBody: some View {
         TimelineStyler(timelineItem: timelineItem) {
             MediaFileRoomTimelineContent(filename: timelineItem.content.filename,
                                          fileSize: timelineItem.content.fileSize,
