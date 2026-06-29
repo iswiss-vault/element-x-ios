@@ -8,7 +8,7 @@
 
 import Foundation
 
-enum EmojiPickerScreenViewModelAction {
+enum EmojiPickerScreenViewModelAction: Equatable {
     case dismiss
     /// Emitted in selection mode (e.g. the composer) when an emoji is picked, instead of toggling a reaction.
     case emojiSelected(emoji: String)
