@@ -37,14 +37,14 @@ final class MediaUploadPreviewScreenViewModelTests {
     @Test
     func imageUploadWithoutCaption() async throws {
         setUpViewModel(urls: [imageURL], expectedCaption: nil)
-        context.caption = .init("")
+        context.captions = [.init("")]
         try await send()
     }
     
     @Test
     func imageUploadWithBlankCaption() async throws {
         setUpViewModel(urls: [imageURL], expectedCaption: nil)
-        context.caption = .init("     ")
+        context.captions = [.init("     ")]
         try await send()
     }
     
@@ -52,14 +52,14 @@ final class MediaUploadPreviewScreenViewModelTests {
     func imageUploadWithCaption() async throws {
         let caption = "This is a really great image!"
         setUpViewModel(urls: [imageURL], expectedCaption: caption)
-        context.caption = .init(string: caption)
+        context.captions = [.init(string: caption)]
         try await send()
     }
     
     @Test
     func videoUploadWithoutCaption() async throws {
         setUpViewModel(urls: [videoURL], expectedCaption: nil)
-        context.caption = .init("")
+        context.captions = [.init("")]
         try await send()
     }
     
@@ -67,14 +67,14 @@ final class MediaUploadPreviewScreenViewModelTests {
     func videoUploadWithCaption() async throws {
         let caption = "Check out this video!"
         setUpViewModel(urls: [videoURL], expectedCaption: caption)
-        context.caption = .init(string: caption)
+        context.captions = [.init(string: caption)]
         try await send()
     }
     
     @Test
     func audioUploadWithoutCaption() async throws {
         setUpViewModel(urls: [audioURL], expectedCaption: nil)
-        context.caption = .init("")
+        context.captions = [.init("")]
         try await send()
     }
     
@@ -82,14 +82,14 @@ final class MediaUploadPreviewScreenViewModelTests {
     func audioUploadWithCaption() async throws {
         let caption = "Listen to this!"
         setUpViewModel(urls: [audioURL], expectedCaption: caption)
-        context.caption = .init(string: caption)
+        context.captions = [.init(string: caption)]
         try await send()
     }
     
     @Test
     func fileUploadWithoutCaption() async throws {
         setUpViewModel(urls: [fileURL], expectedCaption: nil)
-        context.caption = .init("")
+        context.captions = [.init("")]
         try await send()
     }
     
@@ -97,7 +97,7 @@ final class MediaUploadPreviewScreenViewModelTests {
     func fileUploadWithCaption() async throws {
         let caption = "Please will you check my article."
         setUpViewModel(urls: [fileURL], expectedCaption: caption)
-        context.caption = .init(string: caption)
+        context.captions = [.init(string: caption)]
         try await send()
     }
     

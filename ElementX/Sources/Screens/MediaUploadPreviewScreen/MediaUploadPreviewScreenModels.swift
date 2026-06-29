@@ -26,7 +26,9 @@ struct MediaUploadPreviewScreenViewState: BindableState {
 }
 
 struct MediaUploadPreviewScreenBindings: BindableState {
-    var caption: NSAttributedString
+    /// One caption per media item, aligned with `mediaURLs` by index, so each photo can carry its
+    /// own caption (matching Android). Index 0 is seeded with any caption carried over from the composer.
+    var captions: [NSAttributedString]
     var presendCallback: (() -> Void)?
     var selectedRange = NSRange(location: 0, length: 0)
     

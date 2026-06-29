@@ -60,6 +60,10 @@ struct MediaUploadPreviewScreen: View {
             .presentationBackground(.background) // Fix a bug introduced by the caption warning.
             .preferredColorScheme(colorSchemeOverride)
             .onAppear(perform: focusComposerIfHardwareKeyboardConnected)
+            .onChange(of: currentIndex) {
+                // Reset the cursor when switching photos so the shared field doesn't keep a stale range.
+                context.selectedRange = NSRange(location: 0, length: 0)
+            }
             .alert(item: $context.alertInfo)
             .sheet(isPresented: $context.isPresentingMediaEditor) {
                 ImageEditorView(imageURL: context.viewState.mediaURLs[currentIndex]) { croppedImage in
@@ -89,11 +93,24 @@ struct MediaUploadPreviewScreen: View {
         }
     }
     
+    /// Binds the caption field to the currently visible photo's caption, so swiping the pager
+    /// edits a per-photo caption (matching Android).
+    private var captionBinding: Binding<NSAttributedString> {
+        Binding {
+            context.viewState.bindings.captions[safe: currentIndex] ?? NSAttributedString()
+        } set: { newValue in
+            var captions = context.viewState.bindings.captions
+            guard captions.indices.contains(currentIndex) else { return }
+            captions[currentIndex] = newValue
+            context.captions = captions
+        }
+    }
+
     private var composer: some View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
                 MessageComposerTextField(placeholder: L10n.richTextEditorComposerCaptionPlaceholder,
-                                         text: $context.caption,
+                                         text: captionBinding,
                                          presendCallback: $context.presendCallback,
                                          selectedRange: $context.selectedRange,
                                          maxHeight: ComposerConstant.maxHeight,

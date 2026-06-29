@@ -47,30 +47,38 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
         // Start processing the media whilst the user is reviewing it/adding a caption.
         processingTask = Self.processMedia(at: mediaURLs, preprocessor: mediaUploadingPreprocessor, clientProxy: clientProxy)
         
+        // One caption per media item; seed index 0 with any caption carried over from the composer.
+        var captions = Array(repeating: NSAttributedString(), count: mediaURLs.count)
+        if let caption, !captions.isEmpty {
+            captions[0] = caption
+        }
+
         super.init(initialViewState: MediaUploadPreviewScreenViewState(mediaURLs: mediaURLs,
                                                                        title: title,
                                                                        shouldShowCaptionWarning: shouldShowCaptionWarning,
                                                                        isRoomEncrypted: isRoomEncrypted,
-                                                                       bindings: .init(caption: caption ?? NSAttributedString())))
+                                                                       bindings: .init(captions: captions)))
     }
     
     override func process(viewAction: MediaUploadPreviewScreenViewAction) {
-        // Get the current caption before all the processing starts.
-        var caption = state.bindings.caption.nonBlankString
-        
+        // Snapshot the per-media captions before any processing starts.
+        let captions = state.bindings.captions
+
         switch viewAction {
         case .send:
             startLoading()
-            
+
             Task {
                 defer { stopLoading() }
-                
+
                 switch await processingTask.value {
                 case .success(let mediaInfos):
-                    for mediaInfo in mediaInfos {
+                    for (index, mediaInfo) in mediaInfos.enumerated() {
+                        // Each media item carries its own caption (matching Android).
+                        let caption = captions[safe: index]?.nonBlankString
                         switch await sendAttachment(mediaInfo: mediaInfo, caption: caption) {
                         case .success:
-                            caption = nil // Set the caption only on the first uploaded file.
+                            break
                         case .failure(let error):
                             MXLog.error("Failed sending media with error: \(error)")
                             showError(label: L10n.screenMediaUploadPreviewErrorFailedSending)
