@@ -72,6 +72,14 @@
 		<string>INSendMessageIntent</string>
 		<string>INStartCallIntent</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Switzer-Regular.ttf</string>
+		<string>Switzer-Medium.ttf</string>
+		<string>Switzer-Semibold.ttf</string>
+		<string>Switzer-Bold.ttf</string>
+		<string>CormorantGaramond-Italic.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

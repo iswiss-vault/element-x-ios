@@ -45,6 +45,12 @@ targets:
     info:
       path: Info.plist
       properties:
+        UIAppFonts:
+        - Switzer-Regular.ttf
+        - Switzer-Medium.ttf
+        - Switzer-Semibold.ttf
+        - Switzer-Bold.ttf
+        - CormorantGaramond-Italic.ttf
         UILaunchScreen:
           UIColorName: colors/background-color
         CFBundleDisplayName: $(APP_DISPLAY_NAME)

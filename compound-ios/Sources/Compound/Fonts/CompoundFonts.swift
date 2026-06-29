@@ -16,22 +16,35 @@ public extension Font {
 /// A manual mapping of the Compound font styles to iOS styles. This will be
 /// generated directly from the style dictionary in the future.
 public struct CompoundFonts {
-    public let bodyXS = Font.caption
-    public let bodyXSSemibold = Font.caption.weight(.semibold)
-    public let bodySM = Font.footnote
-    public let bodySMSemibold = Font.footnote.weight(.semibold)
-    public let bodyMD = Font.subheadline
-    public let bodyMDSemibold = Font.subheadline.weight(.semibold)
-    public let bodyLG = Font.body
-    public let bodyLGSemibold = Font.body.weight(.semibold)
-    public let headingSM = Font.title3
-    public let headingSMSemibold = Font.title3.weight(.semibold)
-    public let headingMD = Font.title2
-    public let headingMDBold = Font.title2.bold()
-    public let headingLG = Font.title
-    public let headingLGBold = Font.title.bold()
-    public let headingXL = Font.largeTitle
-    public let headingXLBold = Font.largeTitle.bold()
+    // Vault: use Switzer (the brand UI typeface) instead of the system font, scaling with
+    // Dynamic Type relative to the matching text style. Weights map to the bundled Switzer faces.
+    public let bodyXS = Self.switzer(.regular, 12, relativeTo: .caption)
+    public let bodyXSSemibold = Self.switzer(.semibold, 12, relativeTo: .caption)
+    public let bodySM = Self.switzer(.regular, 13, relativeTo: .footnote)
+    public let bodySMSemibold = Self.switzer(.semibold, 13, relativeTo: .footnote)
+    public let bodyMD = Self.switzer(.regular, 15, relativeTo: .subheadline)
+    public let bodyMDSemibold = Self.switzer(.semibold, 15, relativeTo: .subheadline)
+    public let bodyLG = Self.switzer(.regular, 17, relativeTo: .body)
+    public let bodyLGSemibold = Self.switzer(.semibold, 17, relativeTo: .body)
+    public let headingSM = Self.switzer(.regular, 20, relativeTo: .title3)
+    public let headingSMSemibold = Self.switzer(.semibold, 20, relativeTo: .title3)
+    public let headingMD = Self.switzer(.regular, 22, relativeTo: .title2)
+    public let headingMDBold = Self.switzer(.bold, 22, relativeTo: .title2)
+    public let headingLG = Self.switzer(.regular, 28, relativeTo: .title)
+    public let headingLGBold = Self.switzer(.bold, 28, relativeTo: .title)
+    public let headingXL = Self.switzer(.regular, 34, relativeTo: .largeTitle)
+    public let headingXLBold = Self.switzer(.bold, 34, relativeTo: .largeTitle)
+
+    private enum SwitzerWeight: String {
+        case regular = "Switzer-Regular"
+        case medium = "Switzer-Medium"
+        case semibold = "Switzer-Semibold"
+        case bold = "Switzer-Bold"
+    }
+
+    private static func switzer(_ weight: SwitzerWeight, _ size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
+        .custom(weight.rawValue, size: size, relativeTo: textStyle)
+    }
 }
 
 public extension Font.TextStyle {

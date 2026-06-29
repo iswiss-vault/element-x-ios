@@ -50,13 +50,15 @@ public class CompoundColors {
         let tokens = CompoundColorTokens()
         self.tokens = tokens
         
+        // Vault: avatar/decorative colours in the brand palette (bordeaux / rosé / gold on ivory),
+        // matching Vault Android (compound AvatarColors.kt) instead of Element's multi-hue set.
         decorativeColors = [
-            .init(background: tokens.bgDecorative1, text: tokens.textDecorative1),
-            .init(background: tokens.bgDecorative2, text: tokens.textDecorative2),
-            .init(background: tokens.bgDecorative3, text: tokens.textDecorative3),
-            .init(background: tokens.bgDecorative4, text: tokens.textDecorative4),
-            .init(background: tokens.bgDecorative5, text: tokens.textDecorative5),
-            .init(background: tokens.bgDecorative6, text: tokens.textDecorative6)
+            .init(background: Color(vaultHex: 0x6B1F2A), text: Color(vaultHex: 0xFAF7F2)),
+            .init(background: Color(vaultHex: 0xA8506B), text: Color(vaultHex: 0xFAF7F2)),
+            .init(background: Color(vaultHex: 0xC5A572), text: Color(vaultHex: 0x6B1F2A)),
+            .init(background: Color(vaultHex: 0x4E1620), text: Color(vaultHex: 0xD4B677)),
+            .init(background: Color(vaultHex: 0x8A3F58), text: Color(vaultHex: 0xFAF7F2)),
+            .init(background: Color(vaultHex: 0xD4B677), text: Color(vaultHex: 0x6B1F2A))
         ]
     }
     
@@ -107,6 +109,14 @@ private extension UITraitCollection {
 public struct DecorativeColor: Equatable {
     public let background: Color
     public let text: Color
+}
+
+private extension Color {
+    init(vaultHex hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255)
+    }
 }
 
 private extension String {
