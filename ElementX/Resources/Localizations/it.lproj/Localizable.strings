@@ -3,6 +3,7 @@
 "a11y_address" = "Indirizzo";
 "a11y_avatar" = "Avatar";
 "a11y_collapse_message_text_field" = "Riduci al minimo il campo di testo del messaggio";
+"a11y_composer_add_emoji" = "Aggiungi emoji";
 "a11y_delete" = "Elimina";
 "a11y_duration" = "Duration: %1$@";
 "a11y_edit_avatar" = "Modifica avatar";

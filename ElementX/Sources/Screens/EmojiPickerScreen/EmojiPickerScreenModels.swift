@@ -10,6 +10,8 @@ import Foundation
 
 enum EmojiPickerScreenViewModelAction {
     case dismiss
+    /// Emitted in selection mode (e.g. the composer) when an emoji is picked, instead of toggling a reaction.
+    case emojiSelected(emoji: String)
 }
 
 struct EmojiPickerScreenViewState: BindableState {

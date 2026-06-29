@@ -57,6 +57,8 @@ enum ComposerToolbarViewAction {
     case plainComposerTextChanged
     case didToggleFormattingOptions
     case selectedTextChanged
+
+    case selectEmoji
 }
 
 enum ComposerAttachmentType {
@@ -151,8 +153,11 @@ struct ComposerToolbarViewStateBindings {
     var formatItems: [FormatItem] = .init()
     var alertInfo: AlertInfo<UUID>?
     var selectedRange = NSRange(location: 0, length: 0)
-    
+
     var presendCallback: (() -> Void)?
+
+    /// Non-nil while the emoji picker sheet is presented from the composer.
+    var emojiPickerViewModel: EmojiPickerScreenViewModel?
 }
 
 /// An item in the toolbar

@@ -83,6 +83,9 @@ struct ComposerToolbar: View {
         }
         .disabled(!context.viewState.canSend)
         .alert(item: $context.alertInfo)
+        .sheet(item: $context.emojiPickerViewModel) { emojiPickerViewModel in
+            EmojiPickerScreen(context: emojiPickerViewModel.context)
+        }
     }
     
     private var suggestionView: some View {
@@ -139,6 +142,10 @@ struct ComposerToolbar: View {
                         .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
                 }
                 messageComposer
+                if !context.composerFormattingEnabled {
+                    emojiButton
+                        .scaledPadding(.vertical, buttonVerticalPadding, relativeTo: .compound.headingLG)
+                }
             }
             .opacity(context.viewState.isVoiceMessageModeActivated ? 0 : 1)
             
@@ -149,6 +156,18 @@ struct ComposerToolbar: View {
         }
     }
     
+    private var emojiButton: some View {
+        Button {
+            context.send(viewAction: .selectEmoji)
+        } label: {
+            CompoundIcon(\.reaction,
+                         size: Compound.supportsGlass ? .medium : .small,
+                         relativeTo: .compound.headingLG)
+        }
+        .buttonStyle(ComposerToolbarButtonStyle())
+        .accessibilityLabel(L10n.a11yComposerAddEmoji)
+    }
+
     private var closeRTEButton: some View {
         Button {
             context.composerFormattingEnabled = false

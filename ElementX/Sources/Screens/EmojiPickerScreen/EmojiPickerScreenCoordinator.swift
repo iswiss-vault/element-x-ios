@@ -48,6 +48,9 @@ final class EmojiPickerScreenCoordinator: CoordinatorProtocol {
                 switch action {
                 case .dismiss:
                     actionsSubject.send(.dismiss)
+                case .emojiSelected:
+                    // Only used in selection mode (the composer); the reactions coordinator ignores it.
+                    break
                 }
             }
             .store(in: &cancellables)

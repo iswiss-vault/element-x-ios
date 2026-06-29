@@ -22,6 +22,8 @@ internal nonisolated enum L10n {
   internal static var a11yAvatar: String { return L10n.tr("Localizable", "a11y_avatar") }
   /// Minimise message text field
   internal static var a11yCollapseMessageTextField: String { return L10n.tr("Localizable", "a11y_collapse_message_text_field") }
+  /// Add emoji
+  internal static var a11yComposerAddEmoji: String { return L10n.tr("Localizable", "a11y_composer_add_emoji") }
   /// Decrease votes allowed per person
   internal static var a11yCreatePollVotesAllowedDecrease: String { return L10n.tr("Localizable", "a11y_create_poll_votes_allowed_decrease") }
   /// Increase votes allowed per person

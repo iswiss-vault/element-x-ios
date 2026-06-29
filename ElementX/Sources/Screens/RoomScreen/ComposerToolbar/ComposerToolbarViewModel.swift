@@ -22,6 +22,7 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
     private let roomProxy: JoinedRoomProxyProtocol
     private let analyticsService: AnalyticsServiceProtocol
     private let draftService: ComposerDraftServiceProtocol
+    private let emojiProvider: EmojiProviderProtocol
     private var identityPinningViolations = [String: RoomMemberProxyProtocol]()
     
     private let mentionBuilder: MentionBuilderProtocol
@@ -44,6 +45,7 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
     private var currentLinkData: WysiwygLinkData?
     
     private var replyLoadingTask: Task<Void, Never>?
+    private var emojiPickerCancellable: AnyCancellable?
     
     init(initialText: String? = nil,
          roomProxy: JoinedRoomProxyProtocol,
@@ -60,7 +62,8 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
         self.analyticsService = analyticsService
         self.roomProxy = roomProxy
         draftService = composerDraftService
-        
+        emojiProvider = EmojiProvider(appSettings: appSettings)
+
         mentionBuilder = MentionBuilder()
         attributedStringBuilder = AttributedStringBuilder(cacheKey: "Composer", mentionBuilder: mentionBuilder)
         
@@ -232,6 +235,8 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
             }
         case .selectedSuggestion(let suggestion):
             handleSuggestion(suggestion)
+        case .selectEmoji:
+            presentEmojiPicker()
         case .voiceMessage(let voiceMessageAction):
             processVoiceMessageAction(voiceMessageAction)
         case .plainComposerTextChanged:
@@ -590,6 +595,40 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
         }
     }
     
+    private func presentEmojiPicker() {
+        state.bindings.composerFocused = false
+
+        let emojiPickerViewModel = EmojiPickerScreenViewModel(emojiProvider: emojiProvider)
+        emojiPickerCancellable = emojiPickerViewModel.actions
+            .sink { [weak self] action in
+                guard let self else { return }
+                switch action {
+                case .emojiSelected(let emoji):
+                    insertTextAtCursor(emoji)
+                    state.bindings.emojiPickerViewModel = nil
+                case .dismiss:
+                    state.bindings.emojiPickerViewModel = nil
+                }
+            }
+
+        state.bindings.emojiPickerViewModel = emojiPickerViewModel
+    }
+
+    /// Inserts `text` at the current cursor position, replacing any selection, in both the rich text
+    /// and plain text composers.
+    private func insertTextAtCursor(_ text: String) {
+        if context.composerFormattingEnabled {
+            wysiwygViewModel.textView.insertText(text)
+        } else {
+            let mutableText = NSMutableAttributedString(attributedString: state.bindings.plainComposerText)
+            let location = min(state.bindings.selectedRange.location, mutableText.length)
+            let length = min(state.bindings.selectedRange.length, mutableText.length - location)
+            mutableText.replaceCharacters(in: NSRange(location: location, length: length), with: text)
+            state.bindings.plainComposerText = mutableText
+            state.bindings.selectedRange = NSRange(location: location + (text as NSString).length, length: 0)
+        }
+    }
+
     private func set(text: String) {
         if context.composerFormattingEnabled {
             wysiwygViewModel.textView.flushPills()
