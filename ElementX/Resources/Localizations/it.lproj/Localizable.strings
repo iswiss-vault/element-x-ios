@@ -1693,3 +1693,13 @@
 "timeline_view_once_placeholder" = "Foto evanescente";
 "timeline_view_once_open" = "Tocca per vedere una volta";
 "timeline_view_once_viewed" = "Foto evanescente già vista";
+
+"sealed_document" = "Documento sigillato";
+"sealed_document_description" = "Scegli un codice per sigillare il file. Condividi il codice col destinatario separatamente — gli servirà per aprire il documento.";
+"sealed_document_code_placeholder" = "Codice";
+"sealed_document_seal_action" = "Sigilla";
+"sealed_document_open" = "Inserisci il codice per aprire il documento sigillato.";
+"sealed_document_open_action" = "Apri";
+"sealed_document_opening" = "Apertura…";
+"sealed_document_wrong_code" = "Codice errato. Riprova.";
+"sealed_document_open_error" = "Impossibile aprire il documento.";

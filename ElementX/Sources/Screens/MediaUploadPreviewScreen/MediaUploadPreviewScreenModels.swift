@@ -31,11 +31,15 @@ struct MediaUploadPreviewScreenBindings: BindableState {
     var captions: [NSAttributedString]
     /// Vault: send the media as a view-once (ephemeral) attachment.
     var isViewOnce = false
+    /// Vault: seal the file with a passphrase (sealed document) before sending.
+    var isSealed = false
+    var sealedPassphrase = ""
     var presendCallback: (() -> Void)?
     var selectedRange = NSRange(location: 0, length: 0)
-    
+
     var isPresentingMediaCaptionWarning = false
     var isPresentingMediaEditor = false
+    var isPresentingSealedPassphrasePrompt = false
     var alertInfo: AlertInfo<MediaUploadPreviewAlertType>?
 }
 

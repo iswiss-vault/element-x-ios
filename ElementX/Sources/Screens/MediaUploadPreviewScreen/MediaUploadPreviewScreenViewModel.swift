@@ -65,6 +65,8 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
         let captions = state.bindings.captions
         // Vault: tag every file with the view-once sentinel so the receiver treats it as ephemeral.
         let isViewOnce = state.bindings.isViewOnce
+        // Vault: seal each file with the passphrase (sealed document) before uploading.
+        let sealedPassphrase = state.bindings.isSealed ? state.bindings.sealedPassphrase : nil
 
         switch viewAction {
         case .send:
@@ -80,7 +82,21 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
                         let caption = captions[safe: index]?.nonBlankString
                         // Vault: tag view-once media with the sentinel so the receiver treats it as ephemeral.
                         let fileCaption = isViewOnce ? ViewOnceMarker.mark(caption) : caption
-                        switch await sendAttachment(mediaInfo: mediaInfo, caption: fileCaption) {
+
+                        let infoToSend: MediaInfo
+                        if let sealedPassphrase {
+                            do {
+                                infoToSend = try Self.sealedMediaInfo(for: mediaInfo, passphrase: sealedPassphrase)
+                            } catch {
+                                MXLog.error("Failed sealing media with error: \(error)")
+                                showError(label: L10n.screenMediaUploadPreviewErrorFailedSending)
+                                continue
+                            }
+                        } else {
+                            infoToSend = mediaInfo
+                        }
+
+                        switch await sendAttachment(mediaInfo: infoToSend, caption: fileCaption) {
                         case .success:
                             break
                         case .failure(let error):
@@ -136,6 +152,21 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
         }
     }
     
+    /// Vault: seals the file behind `mediaInfo` with `passphrase` and returns it as a `.vault` file
+    /// attachment carrying the sealed-document mime type, matching Android's `sealMediaUploadInfo`.
+    private static func sealedMediaInfo(for mediaInfo: MediaInfo, passphrase: String) throws -> MediaInfo {
+        let sourceURL = mediaInfo.url
+        let content = try Data(contentsOf: sourceURL)
+        let sealed = try SealedDocument.sealFile(filename: sourceURL.lastPathComponent,
+                                                 mimeType: mediaInfo.mimeType ?? "application/octet-stream",
+                                                 content: content,
+                                                 passphrase: passphrase)
+        let sealedURL = sourceURL.deletingPathExtension().appendingPathExtension("vault")
+        try sealed.write(to: sealedURL, options: .atomic)
+        let fileInfo = FileInfo(mimetype: SealedDocument.mimeType, size: UInt64(sealed.count), thumbnailInfo: nil, thumbnailSource: nil)
+        return .file(fileURL: sealedURL, fileInfo: fileInfo)
+    }
+
     private func sendAttachment(mediaInfo: MediaInfo, caption: String?) async -> Result<Void, TimelineControllerError> {
         let requestHandle: (@MainActor @Sendable (SendAttachmentJoinHandleProtocol) -> Void) = { [weak self] handle in
             self?.requestHandle = handle

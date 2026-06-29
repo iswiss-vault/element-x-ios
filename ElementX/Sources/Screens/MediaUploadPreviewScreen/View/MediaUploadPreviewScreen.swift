@@ -49,6 +49,10 @@ struct MediaUploadPreviewScreen: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 12) {
                     viewOnceToggle
+                    // Vault: sealing operates on a single file, matching Android.
+                    if context.viewState.mediaURLs.count == 1 {
+                        sealedToggle
+                    }
                     composer
                 }
                 .padding(.horizontal, 12)
@@ -68,6 +72,18 @@ struct MediaUploadPreviewScreen: View {
                 context.selectedRange = NSRange(location: 0, length: 0)
             }
             .alert(item: $context.alertInfo)
+            .alert(L10n.tr("Localizable", "sealed_document"), isPresented: $context.isPresentingSealedPassphrasePrompt) {
+                SecureField(L10n.tr("Localizable", "sealed_document_code_placeholder"), text: $context.sealedPassphrase)
+                Button(L10n.tr("Localizable", "sealed_document_seal_action")) {
+                    context.isSealed = !context.sealedPassphrase.isEmpty
+                    if !context.isSealed { context.sealedPassphrase = "" }
+                }
+                Button(L10n.actionCancel, role: .cancel) {
+                    context.sealedPassphrase = ""
+                }
+            } message: {
+                Text(L10n.tr("Localizable", "sealed_document_description"))
+            }
             .sheet(isPresented: $context.isPresentingMediaEditor) {
                 ImageEditorView(imageURL: context.viewState.mediaURLs[currentIndex]) { croppedImage in
                     context.send(viewAction: .editedMedia(image: croppedImage, index: currentIndex))
@@ -113,6 +129,24 @@ struct MediaUploadPreviewScreen: View {
     private var viewOnceToggle: some View {
         Toggle(isOn: $context.isViewOnce) {
             Label(L10n.tr("Localizable", "screen_media_upload_view_once"), icon: \.visibilityOff)
+                .font(.compound.bodyMD)
+        }
+        .toggleStyle(.compound)
+    }
+
+    // Vault: toggle to seal the file with a passphrase before sending. Turning it on prompts for the
+    // code; it only commits once a non-empty code is entered.
+    private var sealedToggle: some View {
+        Toggle(isOn: Binding(get: { context.viewState.bindings.isSealed },
+                             set: { isOn in
+                                 if isOn {
+                                     context.isPresentingSealedPassphrasePrompt = true
+                                 } else {
+                                     context.isSealed = false
+                                     context.sealedPassphrase = ""
+                                 }
+                             })) {
+            Label(L10n.tr("Localizable", "sealed_document"), icon: \.lockSolid)
                 .font(.compound.bodyMD)
         }
         .toggleStyle(.compound)
