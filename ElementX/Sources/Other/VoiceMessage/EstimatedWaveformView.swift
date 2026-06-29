@@ -46,19 +46,26 @@ nonisolated extension EstimatedWaveform {
 }
 
 struct EstimatedWaveformView: View {
+    @Environment(\.vaultBubbleIsOutgoing) private var vaultBubbleIsOutgoing
+
     var lineWidth: CGFloat = 2
     var linePadding: CGFloat = 2
     var waveform: EstimatedWaveform
     var progress: CGFloat = 0.0
-    
+
     @State private var normalizedWaveformData: [Float] = []
-    
+
+    // Vault: gold voice waveform — lighter gold on the bordeaux outgoing bubble, deeper gold elsewhere.
+    private var waveformColor: Color {
+        vaultBubbleIsOutgoing ? VaultPalette.color(light: 0xE8C766, dark: 0xE8C766) : VaultPalette.goldDeep
+    }
+
     var body: some View {
         GeometryReader { geometry in
             WaveformShape(lineWidth: lineWidth,
                           linePadding: linePadding,
                           waveformData: normalizedWaveformData)
-                .stroke(Color.compound.iconSecondary, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(waveformColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .progressMask(progress: progress)
                 .preference(key: ViewSizeKey.self, value: geometry.size)
         }

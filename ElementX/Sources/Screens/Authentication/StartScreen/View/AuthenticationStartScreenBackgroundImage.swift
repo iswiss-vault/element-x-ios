@@ -9,12 +9,16 @@
 import SwiftUI
 
 /// The background gradient shown on the launch, splash and onboarding screens.
+/// Vault: a warm rosé→ivory gradient (kept light so the dark onboarding text stays
+/// legible) instead of Element's teal mesh image.
 struct AuthenticationStartScreenBackgroundImage: View {
     var body: some View {
-        Image(asset: Asset.Images.launchBackground)
-            .resizable()
-            .scaledToFill()
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
+        LinearGradient(stops: [
+            .init(color: VaultPalette.color(light: 0xF1DEE3, dark: 0x2C2024), location: 0),
+            .init(color: VaultPalette.canvas, location: 0.5),
+            .init(color: VaultPalette.canvas, location: 1)
+        ], startPoint: .top, endPoint: .bottom)
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }
