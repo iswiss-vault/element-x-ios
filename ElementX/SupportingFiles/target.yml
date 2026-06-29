@@ -248,6 +248,7 @@ targets:
     - package: PostHog
     - package: SwiftState
     - package: GZIP
+    - package: Sodium
     - package: Sentry
       products: 
         - Sentry

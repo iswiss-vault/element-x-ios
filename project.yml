@@ -154,6 +154,10 @@ packages:
   SnapshotTesting:
     url: https://github.com/pointfreeco/swift-snapshot-testing
     minorVersion: 1.19.2
+  # Vault: libsodium wrapper, used only for the sealed-document Argon2id KDF (interop with Android).
+  Sodium:
+    url: https://github.com/jedisct1/swift-sodium
+    exactVersion: 0.9.1
   SwiftFlow:
     url: https://github.com/tevelee/SwiftUI-Flow.git
     minorVersion: 3.4.0
