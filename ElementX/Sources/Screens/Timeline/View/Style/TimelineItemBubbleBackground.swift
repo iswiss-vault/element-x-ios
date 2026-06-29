@@ -38,23 +38,20 @@ private struct TimelineItemBubbleBackgroundModifier: ViewModifier {
     }
     
     private var roundedCorners: UIRectCorner {
+        // Vault — own (outgoing) bubbles are always fully rounded, WhatsApp-style separate pills (match Android).
+        if isOutgoing {
+            return .allCorners
+        }
+
         switch timelineGroupStyle {
         case .single:
             return .allCorners
         case .first:
-            if isOutgoing {
-                return [.topLeft, .topRight, .bottomLeft]
-            } else {
-                return [.topLeft, .topRight, .bottomRight]
-            }
+            return [.topLeft, .topRight, .bottomRight]
         case .middle:
-            return isOutgoing ? [.topLeft, .bottomLeft] : [.topRight, .bottomRight]
+            return [.topRight, .bottomRight]
         case .last:
-            if isOutgoing {
-                return [.topLeft, .bottomLeft, .bottomRight]
-            } else {
-                return [.topRight, .bottomLeft, .bottomRight]
-            }
+            return [.topRight, .bottomLeft, .bottomRight]
         }
     }
 }

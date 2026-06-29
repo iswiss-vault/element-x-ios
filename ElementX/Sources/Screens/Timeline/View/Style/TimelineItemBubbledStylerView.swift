@@ -235,7 +235,14 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
 private extension EventBasedTimelineItemProtocol {
     var bubbleBackgroundColor: Color? {
         let defaultColor: Color = isOutgoing ? VaultPalette.bordeaux : .compound._bgBubbleIncoming
-        
+
+        // Vault — emoji-only messages float on the canvas without a bubble (match Android), unless
+        // they carry a reply or thread decorator that needs the bubble for context.
+        if let textItem = self as? TextRoomTimelineItem, textItem.shouldBoost,
+           properties.replyDetails == nil, !properties.isThreaded {
+            return nil
+        }
+
         switch self {
         case is ImageRoomTimelineItem, is VideoRoomTimelineItem:
             // In case a reply detail or a thread decorator is present we render the color and the padding
