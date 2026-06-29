@@ -64,6 +64,7 @@ enum RoomTimelineItemType: Equatable {
     case timelineStart(TimelineStartRoomTimelineItem)
     case state(StateRoomTimelineItem)
     case group(CollapsibleTimelineItem)
+    case photoAlbum(PhotoAlbumRoomTimelineItem)
     case location(LocationRoomTimelineItem)
     case poll(PollRoomTimelineItem)
     case voice(VoiceMessageRoomTimelineItem)
@@ -107,6 +108,8 @@ enum RoomTimelineItemType: Equatable {
             self = .state(item)
         case let item as CollapsibleTimelineItem:
             self = .group(item)
+        case let item as PhotoAlbumRoomTimelineItem:
+            self = .photoAlbum(item)
         case let item as LocationRoomTimelineItem:
             self = .location(item)
         case let item as PollRoomTimelineItem:
@@ -143,6 +146,7 @@ enum RoomTimelineItemType: Equatable {
              .timelineStart(let item as RoomTimelineItemProtocol),
              .state(let item as RoomTimelineItemProtocol),
              .group(let item as RoomTimelineItemProtocol),
+             .photoAlbum(let item as RoomTimelineItemProtocol),
              .location(let item as RoomTimelineItemProtocol),
              .poll(let item as RoomTimelineItemProtocol),
              .voice(let item as RoomTimelineItemProtocol),
@@ -199,6 +203,8 @@ enum RoomTimelineItemType: Equatable {
             return item.timestamp
         case .group(let item):
             return (item.items.first { $0 is EventBasedTimelineItemProtocol } as? EventBasedTimelineItemProtocol)?.timestamp
+        case .photoAlbum(let item):
+            return item.items.first?.timestamp
         case .readMarker, .paginationIndicator, .timelineStart:
             return nil
         }

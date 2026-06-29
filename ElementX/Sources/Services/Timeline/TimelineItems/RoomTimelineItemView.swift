@@ -62,6 +62,8 @@ struct RoomTimelineItemView: View {
             StateRoomTimelineView(timelineItem: item)
         case .group(let item):
             CollapsibleRoomTimelineView(timelineItem: item)
+        case .photoAlbum(let item):
+            PhotoAlbumRoomTimelineView(timelineItem: item)
         case .location(let item):
             LocationRoomTimelineView(timelineItem: item)
         case .poll(let item):

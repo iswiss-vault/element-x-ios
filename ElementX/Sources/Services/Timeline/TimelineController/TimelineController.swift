@@ -495,14 +495,15 @@ class TimelineController: TimelineControllerProtocol {
                     guard !(timelineItem is ReadMarkerRoomTimelineItem && isLastItem) else {
                         continue
                     }
-                    
+
                     newTimelineItems.append(timelineItem)
                 } else {
                     newTimelineItems.append(CollapsibleTimelineItem(items: items))
                 }
             }
-            
-            return newTimelineItems
+
+            // Vault — group consecutive caption-less images from the same sender into "album" grids.
+            return self.groupPhotoAlbums(newTimelineItems)
         }.value
         
         // Check if we need to add anything to the top of the timeline.
@@ -526,6 +527,39 @@ class TimelineController: TimelineControllerProtocol {
         self.paginationState = paginationState
     }
     
+    /// Vault — folds runs of consecutive caption-less images from the same sender into
+    /// `PhotoAlbumRoomTimelineItem` grids. Mirrors the Android `TimelineItemImageGrouper`:
+    /// a single image is left untouched, two or more become an album.
+    private nonisolated func groupPhotoAlbums(_ items: [RoomTimelineItemProtocol]) -> [RoomTimelineItemProtocol] {
+        var result = [RoomTimelineItemProtocol]()
+        var currentAlbum = [ImageRoomTimelineItem]()
+
+        func flushAlbum() {
+            if currentAlbum.count >= 2 {
+                result.append(PhotoAlbumRoomTimelineItem(items: currentAlbum))
+            } else {
+                result.append(contentsOf: currentAlbum as [RoomTimelineItemProtocol])
+            }
+            currentAlbum.removeAll()
+        }
+
+        for item in items {
+            if let imageItem = item as? ImageRoomTimelineItem, imageItem.isAlbumGroupable {
+                // Break the album when the sender changes.
+                if let last = currentAlbum.last, last.sender != imageItem.sender {
+                    flushAlbum()
+                }
+                currentAlbum.append(imageItem)
+            } else {
+                flushAlbum()
+                result.append(item)
+            }
+        }
+        flushAlbum()
+
+        return result
+    }
+
     private nonisolated func buildTimelineItem(for itemProxy: TimelineItemProxy,
                                                isDM: Bool,
                                                hasPredecessor: Bool,
