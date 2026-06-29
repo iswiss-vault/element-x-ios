@@ -47,10 +47,13 @@ struct MediaUploadPreviewScreen: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                composer
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 16)
-                    .background() // Don't use compound so we match the QLPreviewController.
+                VStack(spacing: 12) {
+                    viewOnceToggle
+                    composer
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 16)
+                .background() // Don't use compound so we match the QLPreviewController.
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -104,6 +107,15 @@ struct MediaUploadPreviewScreen: View {
             captions[currentIndex] = newValue
             context.captions = captions
         }
+    }
+
+    // Vault: toggle to send the media as a view-once (ephemeral) attachment.
+    private var viewOnceToggle: some View {
+        Toggle(isOn: $context.isViewOnce) {
+            Label(L10n.tr("Localizable", "screen_media_upload_view_once"), icon: \.visibilityOff)
+                .font(.compound.bodyMD)
+        }
+        .toggleStyle(.compound)
     }
 
     private var composer: some View {

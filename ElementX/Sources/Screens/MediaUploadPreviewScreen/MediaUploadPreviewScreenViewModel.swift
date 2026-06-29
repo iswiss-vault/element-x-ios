@@ -63,6 +63,8 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
     override func process(viewAction: MediaUploadPreviewScreenViewAction) {
         // Snapshot the per-media captions before any processing starts.
         let captions = state.bindings.captions
+        // Vault: tag every file with the view-once sentinel so the receiver treats it as ephemeral.
+        let isViewOnce = state.bindings.isViewOnce
 
         switch viewAction {
         case .send:
@@ -76,7 +78,9 @@ class MediaUploadPreviewScreenViewModel: MediaUploadPreviewScreenViewModelType, 
                     for (index, mediaInfo) in mediaInfos.enumerated() {
                         // Each media item carries its own caption (matching Android).
                         let caption = captions[safe: index]?.nonBlankString
-                        switch await sendAttachment(mediaInfo: mediaInfo, caption: caption) {
+                        // Vault: tag view-once media with the sentinel so the receiver treats it as ephemeral.
+                        let fileCaption = isViewOnce ? ViewOnceMarker.mark(caption) : caption
+                        switch await sendAttachment(mediaInfo: mediaInfo, caption: fileCaption) {
                         case .success:
                             break
                         case .failure(let error):

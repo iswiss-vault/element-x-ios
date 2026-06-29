@@ -13,6 +13,9 @@ import Foundation
 
 @MainActor
 final class ViewOnceStore {
+    /// Single in-memory store for the session (Element X is single-account at a time).
+    static let shared = ViewOnceStore()
+
     private let subject = CurrentValueSubject<Set<String>, Never>([])
 
     /// The event ids of the view-once media opened on this device.

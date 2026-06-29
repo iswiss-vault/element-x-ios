@@ -1688,3 +1688,8 @@
 "troubleshoot_notifications_test_unified_push_title" = "Controlla UnifiedPush";
 "vulkan_not_supported_dialog_content_android" = "Your device is too old, a device with Android 8 or newer is required.";
 "vulkan_not_supported_dialog_title_android" = "Rendering maps is not supported";
+
+"screen_media_upload_view_once" = "Foto evanescente";
+"timeline_view_once_placeholder" = "Foto evanescente";
+"timeline_view_once_open" = "Tocca per vedere una volta";
+"timeline_view_once_viewed" = "Foto evanescente già vista";
