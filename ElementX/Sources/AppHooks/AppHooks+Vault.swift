@@ -11,6 +11,7 @@ extension AppHooks {
     func setUp() {
         #if IS_MAIN_APP
         registerCompoundHook(VaultCompoundHook())
+        registerClientBuilderHook(VaultClientBuilderHook())
         #endif
     }
 }

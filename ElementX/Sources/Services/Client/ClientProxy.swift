@@ -62,6 +62,9 @@ class ClientProxy: ClientProxyProtocol {
     let notificationSettings: NotificationSettingsProxyProtocol
     
     let secureBackupController: SecureBackupControllerProtocol
+
+    /// Vault: runs the auto-recovery (bootstrap/recover Secure Backup from the backend passphrase).
+    private var vaultAutoRecoveryTask: Task<Void, Never>?
     
     private(set) var sessionVerificationController: SessionVerificationControllerProxyProtocol?
     
@@ -267,7 +270,7 @@ class ClientProxy: ClientProxyProtocol {
         try await client.setUtdDelegate(utdDelegate: ClientDecryptionErrorDelegate(actionsSubject: actionsSubject))
         
         loadUserAvatarURLFromCache()
-        
+
         await setupSubscriptions()
         
         Task {
@@ -288,8 +291,24 @@ class ClientProxy: ClientProxyProtocol {
         }
         
         liveLocationOwnInfoUpdatesListenerTaskHandle = createLiveLocationOwnInfoUpdatesObserver()
+
+        setUpVaultAutoRecovery()
     }
-    
+
+    /// Vault: kick off auto-recovery so Secure Backup is bootstrapped/recovered from the
+    /// backend passphrase and the session auto-verifies (no device-verification screen).
+    private func setUpVaultAutoRecovery() {
+        guard let accessToken = try? client.session().accessToken else {
+            MXLog.warning("[Vault] auto-recovery: no access token, skipping")
+            return
+        }
+
+        let service = VaultAutoRecoveryService(secureBackupController: secureBackupController,
+                                               inviteService: VaultInviteService(),
+                                               accessToken: accessToken)
+        vaultAutoRecoveryTask = Task { await service.run() }
+    }
+
     var userID: String {
         do {
             return try client.userId()
