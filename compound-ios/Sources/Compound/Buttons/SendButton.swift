@@ -6,6 +6,16 @@
 //
 
 import SwiftUI
+import UIKit
+
+private extension UIColor {
+    convenience init(vaultRGB rgb: UInt32) {
+        self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255,
+                  green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                  blue: CGFloat(rgb & 0xFF) / 255,
+                  alpha: 1)
+    }
+}
 
 /// The button component for sending messages and media.
 ///
@@ -27,14 +37,18 @@ public struct SendButton: View {
         }
     }
     
+    // Vault: the send button is gold (the brand's "signature" action), with a bordeaux glyph.
     private var iconColor: Color {
         guard isEnabled else { return .compound.iconQuaternary }
-        return colorScheme == .light ? .compound.iconOnSolidPrimary : .compound.iconPrimary
+        return Self.vaultBordeaux
     }
-    
+
     private var backgroundColor: Color {
-        isEnabled ? .compound.bgAccentRest : .clear
+        isEnabled ? Self.vaultGold : .clear
     }
+
+    private static let vaultGold = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(vaultRGB: 0xD4B677) : UIColor(vaultRGB: 0xC5A572) })
+    private static let vaultBordeaux = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(vaultRGB: 0xA53A4B) : UIColor(vaultRGB: 0x6B1F2A) })
     
     /// Creates a send button that performs the provided action.
     public init(mode: Mode = .send, action: @escaping () -> Void) {
