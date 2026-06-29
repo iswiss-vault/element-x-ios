@@ -1091,9 +1091,9 @@
 "screen_onboarding_sign_in_with_qr_code" = "Accedi con codice QR";
 "screen_onboarding_sign_up" = "Crea account";
 "screen_onboarding_welcome_back" = "Bentornato";
-"screen_onboarding_welcome_message" = "Benvenuti nell'%1$@ più veloce di sempre. Potenziato per velocità e semplicità.";
-"screen_onboarding_welcome_subtitle" = "Benvenuto su %1$@. Potenziato in velocità e semplicità.";
-"screen_onboarding_welcome_title" = "Sii nel tuo elemento";
+"screen_onboarding_welcome_message" = "Privacy svizzera. Vault by iSwiss.";
+"screen_onboarding_welcome_subtitle" = "Privacy svizzera. Vault by iSwiss.";
+"screen_onboarding_welcome_title" = "Messaggi cifrati end-to-end";
 "screen_pinned_timeline_empty_state_description" = "Premi su un messaggio e scegli “%1$@” per includerlo qui.";
 "screen_pinned_timeline_empty_state_headline" = "Fissa i messaggi importanti così che possano essere trovati facilmente";
 "screen_pinned_timeline_screen_title_empty" = "Messaggi fissati";

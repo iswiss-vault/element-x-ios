@@ -317,16 +317,19 @@ final nonisolated class AppSettings: @unchecked Sendable {
     
     // MARK: - Bug report
     
-    let bugReportRageshakeURL: RemotePreference<RageshakeConfiguration> = .init(Secrets.rageshakeURL.map { .url(URL(string: $0)!) } ?? .disabled) // swiftlint:disable:this force_unwrapping
-    let bugReportSentryURL: URL? = Secrets.sentryDSN.map { URL(string: $0)! } // swiftlint:disable:this force_unwrapping
-    let bugReportSentryRustURL: URL? = Secrets.sentryRustDSN.map { URL(string: $0)! } // swiftlint:disable:this force_unwrapping
+    // Vault: zero tracking — no bug report / rageshake / Sentry. Also hides the
+    // "Report a problem" settings row (gated on the bug report service being enabled).
+    let bugReportRageshakeURL: RemotePreference<RageshakeConfiguration> = .init(.disabled)
+    let bugReportSentryURL: URL? = nil
+    let bugReportSentryRustURL: URL? = nil
     /// The name allocated by the bug report server
     private(set) var bugReportApplicationID = "element-x-ios"
     
     // MARK: - Analytics
     
     /// The configuration to use for analytics. Set to `nil` to disable analytics.
-    let analyticsConfiguration: AnalyticsConfiguration? = AppSettings.makeAnalyticsConfiguration()
+    /// Vault: zero tracking — analytics (PostHog) disabled, which also hides the "Analytics" settings row.
+    let analyticsConfiguration: AnalyticsConfiguration? = nil
     /// The URL to open with more information about analytics terms. When this is `nil` the "Learn more" link will be hidden.
     private(set) var analyticsTermsURL: URL? = "https://app.iswissvault.com/cookie-policy"
     /// Whether or not there the app is able ask for user consent to enable analytics or sentry reporting.
