@@ -117,7 +117,10 @@ class ElementCallService: NSObject, ElementCallServiceProtocol, PKPushRegistryDe
         
         clearIncomingCallState()
         ongoingCallID = callID
-        
+
+        // Without CallKit (see below) nothing configures the audio session for outgoing calls.
+        configureCallAudioSession()
+
         // Don't bother starting another CallKit session as it won't work properly
         // https://developer.apple.com/forums//thread/767949?answerId=812951022#812951022
         
@@ -253,6 +256,7 @@ class ElementCallService: NSObject, ElementCallServiceProtocol, PKPushRegistryDe
     
     func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
         MXLog.info("Call provider did activate audio session")
+        configureCallAudioSession()
     }
     
     func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
@@ -334,7 +338,17 @@ class ElementCallService: NSObject, ElementCallServiceProtocol, PKPushRegistryDe
     }
     
     // MARK: - Private
-    
+
+    /// Neither CallKit nor WebKit set a voice-processing mode on the session, leaving the
+    /// hardware echo canceller off: on loudspeaker the other side hears themselves.
+    private func configureCallAudioSession() {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth, .allowBluetoothA2DP])
+        } catch {
+            MXLog.error("Failed configuring the call audio session: \(error)")
+        }
+    }
+
     private func tearDownCallSession(sendEndCallAction: Bool = true) {
         if sendEndCallAction, let ongoingCallID {
             let transaction = CXTransaction(action: CXEndCallAction(call: ongoingCallID.callKitID))
