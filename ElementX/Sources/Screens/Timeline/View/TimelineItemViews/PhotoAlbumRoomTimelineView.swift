@@ -126,6 +126,7 @@ struct PhotoAlbumRoomTimelineView: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.commonImage)
+            .mediaPreviewTransitionSource(itemID: item.id)
             .onTapGesture {
                 context?.send(viewAction: .mediaTapped(itemID: item.id))
             }

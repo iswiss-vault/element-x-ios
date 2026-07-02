@@ -56,8 +56,17 @@ private struct MediaPreviewViewController: UIViewControllerRepresentable {
     /// animations and interactions which don't work if you represent it directly to SwiftUI 🤷‍♂️
     class PreviewHostingController: UIViewController, QLPreviewControllerDelegate {
         let onDismiss: () -> Void
-        let sourceView = UIView()
-        
+        // QuickLook animates a snapshot of this view during its zoom transition, so it must
+        // actually show the media: an empty transparent view would make the zoom invisible.
+        let sourceView: UIImageView = {
+            let imageView = UIImageView()
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            imageView.isHidden = true
+            return imageView
+        }()
+
+        private let viewModelContext: TimelineMediaPreviewViewModel.Context
         private let previewController: TimelineMediaPreviewController
         private var hasBeenPresented = false
         
@@ -68,6 +77,7 @@ private struct MediaPreviewViewController: UIViewControllerRepresentable {
              dismissalPublisher: PassthroughSubject<Void, Never>,
              onDismiss: @escaping () -> Void) {
             self.onDismiss = onDismiss
+            viewModelContext = viewModel.context
             previewController = TimelineMediaPreviewController(context: viewModel.context)
             
             super.init(nibName: nil, bundle: nil)
@@ -91,14 +101,6 @@ private struct MediaPreviewViewController: UIViewControllerRepresentable {
         override func viewDidLoad() {
             view.backgroundColor = .clear
             view.addSubview(sourceView)
-            
-            sourceView.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([
-                sourceView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-                sourceView.centerYAnchor.constraint(equalTo: view.bottomAnchor),
-                sourceView.widthAnchor.constraint(equalToConstant: 100),
-                sourceView.heightAnchor.constraint(equalToConstant: 100)
-            ])
         }
         
         /// Don't use viewWillAppear due to the following warning:
@@ -107,14 +109,29 @@ private struct MediaPreviewViewController: UIViewControllerRepresentable {
         /// the view controller hierarchy before presenting from it. Will become a hard exception in a future release.
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            
+
             guard !hasBeenPresented else { return }
-            
+
             previewController.delegate = self
-            
-            present(previewController, animated: true)
-            
             hasBeenPresented = true
+
+            // Vault: QuickLook only plays its zoom transition when the item's file is already
+            // available at presentation time, so kick off the download now and give quick
+            // (cached/small) media a brief chance to load. Otherwise present with the usual
+            // loading state.
+            viewModelContext.send(viewAction: .updateCurrentItem(viewModelContext.viewState.currentItem))
+            Task { @MainActor [weak self] in
+                let start = ProcessInfo.processInfo.systemUptime
+                while ProcessInfo.processInfo.systemUptime - start < 0.5 {
+                    guard let self else { return }
+                    if case let .media(mediaItem) = self.viewModelContext.viewState.currentItem, mediaItem.previewItemURL != nil {
+                        break
+                    }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                guard let self, self.presentedViewController == nil else { return }
+                self.present(self.previewController, animated: true)
+            }
         }
         
         // MARK: QLPreviewControllerDelegate
@@ -124,7 +141,17 @@ private struct MediaPreviewViewController: UIViewControllerRepresentable {
         }
         
         func previewController(_ controller: QLPreviewController, transitionViewFor item: any QLPreviewItem) -> UIView? {
-            sourceView
+            // Vault: zoom from/to the item's thumbnail when it is visible in the timeline,
+            // otherwise skip the zoom (QuickLook falls back to a fade).
+            guard let mediaItem = item as? TimelineMediaPreviewItem.Media,
+                  let thumbnailFrame = MediaPreviewTransitionSource.frame(for: mediaItem.id) else {
+                return nil
+            }
+            if let url = mediaItem.previewItemURL, let image = UIImage(contentsOfFile: url.path()) {
+                sourceView.image = image
+            }
+            sourceView.frame = view.convert(thumbnailFrame, from: nil)
+            return sourceView
         }
         
         func previewControllerDidDismiss(_ controller: QLPreviewController) {
