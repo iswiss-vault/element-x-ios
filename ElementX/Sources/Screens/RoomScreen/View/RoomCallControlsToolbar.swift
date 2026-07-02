@@ -15,7 +15,8 @@ struct RoomCallControlsToolbar: ToolbarContent {
     var body: some ToolbarContent {
         if viewState.hasOngoingCall {
             ToolbarItem(placement: .primaryAction) {
-                JoinCallButton(isVoiceCall: viewState.activeRoomCallIntent == .audio) {
+                JoinCallButton(isVoiceCall: viewState.activeRoomCallIntent == .audio,
+                               isDM: viewState.isDM) {
                     onCallTap(viewState.activeRoomCallIntent == .audio)
                 }
                 .accessibilityIdentifier(A11yIdentifiers.roomScreen.joinCall)

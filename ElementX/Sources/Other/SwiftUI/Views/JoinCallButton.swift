@@ -11,8 +11,15 @@ import SwiftUI
 
 struct JoinCallButton: View {
     let isVoiceCall: Bool
+    // Vault: in a DM you answer the peer's call, in a group you join the call.
+    var isDM = false
     let action: () -> Void
-    
+
+    // Vault: WhatsApp-like green pill for the call affordance, matching Android.
+    private var title: String {
+        isDM ? L10n.tr("Localizable", "vault_call_answer") : L10n.actionJoin
+    }
+
     var body: some View {
         if #available(iOS 26, *) {
             glassButton
@@ -20,40 +27,40 @@ struct JoinCallButton: View {
             customButton
         }
     }
-    
+
     var glassButton: some View {
         Button(action: action) {
             // Use an HStack on iOS 26 as .labelStyle(.titleAndIcon) doesn't
             // seem to have any effect on a label in the navigation bar 🤷‍♂️
             HStack(spacing: 6) {
                 CompoundIcon(isVoiceCall ? \.voiceCallSolid : \.videoCallSolid)
-                Text(L10n.actionJoin)
+                Text(title)
                     .padding(.trailing, 4)
             }
             .font(.compound.bodyLG.weight(.medium))
             .foregroundStyle(.compound.textOnSolidPrimary)
         }
-        .tint(.compound.bgActionPrimaryRest)
+        .tint(.compound.iconSuccessPrimary)
         .backportButtonStyleGlassProminent()
         .accessibilityLabel(L10n.a11yJoinCall)
     }
-    
+
     var customButton: some View {
         Button(action: action) {
-            Label(L10n.actionJoin, icon: \.videoCallSolid)
+            Label(title, icon: isVoiceCall ? \.voiceCallSolid : \.videoCallSolid)
                 .labelStyle(.titleAndIcon)
         }
         .buttonStyle(CustomStyle())
         .accessibilityLabel(L10n.a11yJoinCall)
     }
-    
+
     struct CustomStyle: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .padding(.horizontal, 16.0)
                 .padding(.vertical, 4.0)
-                .foregroundColor(.compound.bgCanvasDefault)
-                .background(Color.compound.iconAccentTertiary)
+                .foregroundColor(.compound.textOnSolidPrimary)
+                .background(Color.compound.iconSuccessPrimary)
                 .clipShape(Capsule())
         }
     }

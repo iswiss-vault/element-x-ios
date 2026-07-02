@@ -1706,6 +1706,7 @@
 "sealed_document_wrong_code" = "Codice errato. Riprova.";
 "sealed_document_open_error" = "Impossibile aprire il documento.";
 
+"vault_call_answer" = "Rispondi";
 "vault_delivered" = "Consegnato";
 "vault_read" = "Letto";
 

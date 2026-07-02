@@ -1710,6 +1710,7 @@
 "sealed_document_wrong_code" = "Wrong code. Please try again.";
 "sealed_document_open_error" = "Couldn't open the document.";
 
+"vault_call_answer" = "Answer";
 "vault_delivered" = "Delivered";
 "vault_read" = "Read";
 
