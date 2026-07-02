@@ -164,7 +164,7 @@ private extension TimelineItemSendInfo {
         
         status = if case .sendingFailed = adjustedDeliveryStatus {
             .sendingFailed
-        } else if let authenticity = timelineItem.properties.encryptionAuthenticity {
+        } else if let authenticity = timelineItem.properties.encryptionAuthenticity, !authenticity.isHiddenInVault {
             .encryptionAuthenticity(authenticity)
         } else if let forwarder = timelineItem.properties.encryptionForwarder {
             .encryptionForwarder(forwarder)

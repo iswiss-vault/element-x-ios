@@ -23,7 +23,14 @@ nonisolated enum EncryptionAuthenticity: Hashable {
     case verificationViolation(color: Color)
     case sentInClear(color: Color)
     case mismatchedSender(color: Color)
-    
+
+    /// Vault: the "authenticity can't be guaranteed on this device" badge appears on every message
+    /// while the local session isn't verified — pure noise that alarms users, so we hide just that
+    /// one. Real sender-side warnings (sent in clear, unverified identity, …) are kept.
+    var isHiddenInVault: Bool {
+        if case .notGuaranteed = self { true } else { false }
+    }
+
     var message: String {
         switch self {
         case .notGuaranteed:

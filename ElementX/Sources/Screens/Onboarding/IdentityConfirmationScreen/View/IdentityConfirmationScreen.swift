@@ -11,7 +11,14 @@ import SwiftUI
 
 struct IdentityConfirmationScreen: View {
     @Bindable var context: IdentityConfirmationScreenViewModel.Context
-    
+
+    /// Vault: while true, show only the neutral "setting up" screen. The auto-recovery hook verifies the
+    /// session within a few seconds and the flow then dismisses this screen, so the user never sees the
+    /// Matrix verification UI. If auto-recovery doesn't complete in time we fall back to the real screen
+    /// so the user still has manual options.
+    @State private var autoRecoveryGraceElapsed = false
+    private let autoRecoveryGracePeriod: Duration = .seconds(15)
+
     var shouldShowSkipButton: Bool {
         #if DEBUG
         !ProcessInfo.isRunningTests
@@ -19,8 +26,23 @@ struct IdentityConfirmationScreen: View {
         false
         #endif
     }
-    
+
     var body: some View {
+        Group {
+            if autoRecoveryGraceElapsed {
+                verificationContent
+            } else {
+                configuringContent
+            }
+        }
+        .task {
+            guard !autoRecoveryGraceElapsed else { return }
+            try? await Task.sleep(for: autoRecoveryGracePeriod)
+            autoRecoveryGraceElapsed = true
+        }
+    }
+
+    private var verificationContent: some View {
         FullscreenDialog(topPadding: UIConstants.startScreenBreakerScreenTopPadding) {
             screenHeader
         } bottomContent: {
@@ -33,7 +55,25 @@ struct IdentityConfirmationScreen: View {
         .interactiveDismissDisabled()
         .alert(item: $context.alertInfo)
     }
-    
+
+    // Vault: neutral, calm placeholder shown while the device is being set up automatically.
+    private var configuringContent: some View {
+        VStack(spacing: 20) {
+            VaultConfiguringSpinner()
+
+            Text(L10n.tr("Localizable", "screen_identity_confirmation_vault_configuring"))
+                .font(.compound.bodyMD)
+                .foregroundColor(.compound.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background()
+        .backgroundStyle(.compound.bgCanvasDefault)
+        .navigationBarBackButtonHidden(true)
+        .interactiveDismissDisabled()
+    }
+
     // MARK: - Private
     
     private var screenHeader: some View {
@@ -111,6 +151,21 @@ struct IdentityConfirmationScreen: View {
                 context.send(viewAction: .logout)
             }
         }
+    }
+}
+
+// Vault: an elegant continuously-rotating ring in the brand accent colour, shown while the device sets up.
+private struct VaultConfiguringSpinner: View {
+    @State private var isAnimating = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0, to: 0.3)
+            .stroke(.compound.iconAccentPrimary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            .frame(width: 44, height: 44)
+            .rotationEffect(.degrees(isAnimating ? 360 : 0))
+            .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: isAnimating)
+            .onAppear { isAnimating = true }
     }
 }
 

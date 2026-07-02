@@ -22,7 +22,9 @@ struct SettingsScreen: View {
     var body: some View {
         Form {
             userSection
-            
+
+            inviteSection
+
             if !shouldHideManageAccountSection {
                 manageAccountSection
             }
@@ -32,10 +34,11 @@ struct SettingsScreen: View {
             generalSection
             
             signOutSection
-            
-            if context.viewState.showDeveloperOptions {
-                developerOptionsSection
-            }
+
+            // Vault: hides "Developer options" — restore by un-commenting.
+            // if context.viewState.showDeveloperOptions {
+            //     developerOptionsSection
+            // }
         }
         .compoundList()
         .navigationTitle(L10n.commonSettings)
@@ -62,7 +65,7 @@ struct SettingsScreen: View {
                             Text(context.viewState.userDisplayName ?? "")
                                 .font(.compound.headingMD)
                                 .foregroundColor(.compound.textPrimary)
-                            Text(context.viewState.userID)
+                            Text(context.viewState.userID.withoutMatrixDomain)
                                 .font(.compound.bodySM)
                                 .foregroundColor(.compound.textSecondary)
                         }
@@ -78,6 +81,35 @@ struct SettingsScreen: View {
         }
     }
     
+    // Vault: invite + appearance picker grouped at the top of the menu (appearance sits right under invite).
+    private var inviteSection: some View {
+        Section {
+            ListRow(label: .default(title: L10n.actionInviteFriends,
+                                    icon: \.shareIos),
+                    kind: .button {
+                        context.send(viewAction: .invite)
+                    })
+
+            ListRow(label: .plain(title: L10n.commonAppearance),
+                    kind: .picker(selection: appAppearanceBinding,
+                                  items: AppAppearance.allCases.map { (title: appearanceTitle($0), tag: $0) }))
+        }
+    }
+
+    // Vault: appearance (light/dark/system) picker right in the main menu, no need to dig into Advanced (matches Android).
+    private var appAppearanceBinding: Binding<AppAppearance> {
+        Binding(get: { context.viewState.appAppearance },
+                set: { context.send(viewAction: .setAppearance($0)) })
+    }
+
+    private func appearanceTitle(_ appearance: AppAppearance) -> String {
+        switch appearance {
+        case .system: L10n.themeSystem
+        case .light: L10n.themeLight
+        case .dark: L10n.themeDark
+        }
+    }
+
     private var manageMyAppSection: some View {
         Section {
             ListRow(label: .default(title: L10n.screenNotificationSettingsTitle,
@@ -146,36 +178,39 @@ struct SettingsScreen: View {
                     })
                     .accessibilityIdentifier(A11yIdentifiers.settingsScreen.advancedSettings)
             
-            ListRow(label: .default(title: L10n.screenAdvancedSettingsLabs,
-                                    icon: \.labs),
-                    kind: .navigationLink {
-                        context.send(viewAction: .labs)
-                    })
-            
+            // Vault: hides "Labs" — restore by un-commenting.
+            // ListRow(label: .default(title: L10n.screenAdvancedSettingsLabs,
+            //                         icon: \.labs),
+            //         kind: .navigationLink {
+            //             context.send(viewAction: .labs)
+            //         })
+
             ListRow(label: .default(title: L10n.commonAbout,
                                     icon: \.info),
                     kind: .navigationLink {
                         context.send(viewAction: .about)
                     })
                     .accessibilityIdentifier(A11yIdentifiers.settingsScreen.about)
-            
-            if context.viewState.isBugReportServiceEnabled {
-                ListRow(label: .default(title: L10n.commonReportAProblem,
-                                        icon: \.chatProblem),
-                        kind: .navigationLink {
-                            context.send(viewAction: .reportBug)
-                        })
-                        .accessibilityIdentifier(A11yIdentifiers.settingsScreen.reportBug)
-            }
-            
-            if context.viewState.showAnalyticsSettings {
-                ListRow(label: .default(title: L10n.commonAnalytics,
-                                        icon: \.chart),
-                        kind: .navigationLink {
-                            context.send(viewAction: .analytics)
-                        })
-                        .accessibilityIdentifier(A11yIdentifiers.settingsScreen.analytics)
-            }
+
+            // Vault: hides "Report a problem" — restore by un-commenting.
+            // if context.viewState.isBugReportServiceEnabled {
+            //     ListRow(label: .default(title: L10n.commonReportAProblem,
+            //                             icon: \.chatProblem),
+            //             kind: .navigationLink {
+            //                 context.send(viewAction: .reportBug)
+            //             })
+            //             .accessibilityIdentifier(A11yIdentifiers.settingsScreen.reportBug)
+            // }
+
+            // Vault: hides "Analytics" — restore by un-commenting.
+            // if context.viewState.showAnalyticsSettings {
+            //     ListRow(label: .default(title: L10n.commonAnalytics,
+            //                             icon: \.chart),
+            //             kind: .navigationLink {
+            //                 context.send(viewAction: .analytics)
+            //             })
+            //             .accessibilityIdentifier(A11yIdentifiers.settingsScreen.analytics)
+            // }
         }
     }
     
@@ -198,33 +233,20 @@ struct SettingsScreen: View {
                         })
             }
         } footer: {
-            if !context.viewState.showDeveloperOptions {
-                versionSection
-            }
-        }
-    }
-    
-    private var developerOptionsSection: some View {
-        Section {
-            ListRow(label: .default(title: L10n.commonDeveloperOptions,
-                                    icon: \.code),
-                    kind: .navigationLink {
-                        context.send(viewAction: .developerOptions)
-                    })
-                    .accessibilityIdentifier(A11yIdentifiers.settingsScreen.developerOptions)
-        } footer: {
+            // Vault: footer is always here since the developer options section is hidden.
             versionSection
         }
     }
-    
+
+    // Vault: footer shows the version number then the iSwiss Pay brand line (no deviceID), matching Android.
     private var versionSection: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 4) {
             versionText
                 .frame(maxWidth: .infinity)
-            
-            if let deviceID = context.viewState.deviceID {
-                Text(deviceID)
-            }
+
+            Text(L10n.tr("Localizable", "screen_root_footer_brand"))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         }
         .compoundListSectionFooter()
         .textSelection(.enabled)

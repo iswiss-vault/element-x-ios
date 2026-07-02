@@ -1708,3 +1708,7 @@
 
 "vault_delivered" = "Consegnato";
 "vault_read" = "Letto";
+
+"screen_root_footer_brand" = "App offerta da iSwiss Pay. Quando la Privacy delle tue comunicazioni (e dei tuoi soldi) conta sul serio.";
+
+"screen_identity_confirmation_vault_configuring" = "Configurazione del dispositivo…";

@@ -166,7 +166,6 @@ class MockScreen: Identifiable {
                                      identityPinningViolationDetailsURL: appSettings.identityPinningViolationDetailsURL,
                                      historySharingDetailsURL: appSettings.historySharingDetailsURL,
                                      elementWebHosts: appSettings.elementWebHosts,
-                                     accountProvisioningHost: appSettings.accountProvisioningHost,
                                      bugReportApplicationID: appSettings.bugReportApplicationID,
                                      analyticsTermsURL: appSettings.analyticsTermsURL,
                                      mapTilerConfiguration: AppSettings.bundledMapTilerConfiguration)

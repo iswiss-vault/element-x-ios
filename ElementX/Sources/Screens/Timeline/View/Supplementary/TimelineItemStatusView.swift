@@ -19,7 +19,9 @@ struct TimelineItemStatusView: View {
     }
     
     private var hasBeenRead: Bool {
-        context.viewState.showReadReceipts && !timelineItem.properties.orderedReadReceipts.isEmpty
+        // Vault: WhatsApp-style propagation — a message is read if the recipient's read receipt is on
+        // it OR on any later message, not only when the receipt lands on this exact item.
+        context.viewState.isOutgoingMessageRead(timelineItem.id)
     }
 
     @ViewBuilder

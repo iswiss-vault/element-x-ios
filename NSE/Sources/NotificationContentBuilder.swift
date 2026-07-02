@@ -80,6 +80,10 @@ nonisolated struct NotificationContentBuilder {
                 notificationContent.body = L10n.commonUnsupportedCall
             case .rtcNotification:
                 notificationContent.body = L10n.notificationIncomingCall
+                // Vault interim: until Apple approves the NSE Filtering entitlement (which enables the
+                // CallKit ring), force a sound so incoming-call notifications are audible to testers
+                // instead of a silent banner. Replace with the CallKit ring once the entitlement lands.
+                notificationContent.sound = .default
             default:
                 processEmpty(&notificationContent)
             }

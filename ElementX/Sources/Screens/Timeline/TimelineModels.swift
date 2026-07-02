@@ -149,8 +149,35 @@ struct TimelineViewState: BindableState {
     var mapTilerSettings: MapTilerSettings
     
     var stoppedLiveLocationIDs: Set<TimelineItemIdentifier> = []
-    
+
     var bindings: TimelineViewStateBindings
+
+    /// Vault: WhatsApp-style propagation of the "read" state. A Matrix read receipt only points at
+    /// the most recent message a user has read, so we mark every one of our own messages up to (and
+    /// including) that point as read — not just the single message carrying the receipt.
+    ///
+    /// `itemViewStates` is oldest-first, so the newest item carrying any receipt (the highest index)
+    /// is the read line; our own messages at or before it (lower-or-equal index) are read too. The
+    /// receipt can land on any visible item regardless of sender (e.g. the other party reads past our
+    /// last message via a state event), so we don't restrict the search to our own messages.
+    func isOutgoingMessageRead(_ id: TimelineItemIdentifier) -> Bool {
+        guard showReadReceipts else { return false }
+
+        let items = timelineState.itemViewStates
+        guard let index = items.firstIndex(where: { $0.identifier == id }),
+              let event = items[index].type.underlyingItem as? EventBasedTimelineItemProtocol,
+              event.isOutgoing else {
+            return false
+        }
+
+        guard let readLineIndex = items.lastIndex(where: {
+            ($0.type.underlyingItem as? EventBasedTimelineItemProtocol)?.properties.orderedReadReceipts.isEmpty == false
+        }) else {
+            return false
+        }
+
+        return index <= readLineIndex
+    }
 }
 
 struct TimelineViewStateBindings {

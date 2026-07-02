@@ -13,14 +13,17 @@ import Foundation
 final class VaultAutoRecoveryService {
     private let secureBackupController: SecureBackupControllerProtocol
     private let inviteService: VaultInviteServiceProtocol
-    private let accessToken: String
+    /// Reads the current access token at call time. The MAS token is short-lived (~5 min) and rotates,
+    /// so a restored session starts with an expired one — we must re-read it on every attempt rather
+    /// than capture it once at init.
+    private let accessTokenProvider: @Sendable () -> String?
 
     init(secureBackupController: SecureBackupControllerProtocol,
          inviteService: VaultInviteServiceProtocol,
-         accessToken: String) {
+         accessTokenProvider: @escaping @Sendable () -> String?) {
         self.secureBackupController = secureBackupController
         self.inviteService = inviteService
-        self.accessToken = accessToken
+        self.accessTokenProvider = accessTokenProvider
     }
 
     func run() async {
@@ -31,15 +34,7 @@ final class VaultAutoRecoveryService {
             return
         }
 
-        let passphrase: String
-        switch await inviteService.fetchBackupPassphrase(accessToken: accessToken) {
-        case .success(let value):
-            passphrase = value
-        case .unauthorized:
-            MXLog.info("[Vault] auto-recovery: backend returned 401, skipping")
-            return
-        case .failure(let error):
-            MXLog.warning("[Vault] auto-recovery: passphrase fetch failed (\(error)), skipping")
+        guard let passphrase = await fetchPassphraseWithRetry() else {
             return
         }
 
@@ -55,6 +50,36 @@ final class VaultAutoRecoveryService {
     }
 
     // MARK: - Private
+
+    /// Fetch the passphrase, retrying while the backend rejects the token (401) or the request fails.
+    /// On a restored session the persisted MAS token is expired until the SDK refreshes it via sync,
+    /// so we re-read the token and retry for up to ~60s before giving up.
+    private func fetchPassphraseWithRetry() async -> String? {
+        let maxAttempts = 12
+        for attempt in 1...maxAttempts {
+            guard let token = accessTokenProvider() else {
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return nil } // cancelled
+                continue
+            }
+
+            switch await inviteService.fetchBackupPassphrase(accessToken: token) {
+            case .success(let value):
+                MXLog.info("[Vault] auto-recovery: passphrase fetch OK")
+                return value
+            case .unauthorized:
+                MXLog.info("[Vault] auto-recovery: token rejected (401) on attempt \(attempt), retrying")
+            case .failure(let error):
+                MXLog.warning("[Vault] auto-recovery: passphrase fetch error on attempt \(attempt) (\(error)), retrying")
+            }
+
+            if attempt < maxAttempts {
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return nil } // cancelled
+            }
+        }
+
+        MXLog.warning("[Vault] auto-recovery: passphrase fetch never succeeded, skipping")
+        return nil
+    }
 
     /// Fresh account: create the SSSS from the deterministic passphrase. If a key backup
     /// already exists on the server we can't re-create it, so fall back to recovering; and if
@@ -104,7 +129,7 @@ final class VaultAutoRecoveryService {
             if let settled = Self.settled(secureBackupController.recoveryState.value) {
                 return settled
             }
-            try? await Task.sleep(for: .milliseconds(500))
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return nil } // cancelled
         }
         return Self.settled(secureBackupController.recoveryState.value)
     }

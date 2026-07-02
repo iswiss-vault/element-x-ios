@@ -11,6 +11,7 @@ import SwiftUI
 enum SettingsScreenViewModelAction: Equatable {
     case close
     case userDetails
+    case invite
     case linkNewDevice
     case manageAccount(url: URL)
     case analytics
@@ -51,7 +52,10 @@ struct SettingsScreenViewState: BindableState {
     let isBugReportServiceEnabled: Bool
     
     let navigationBarVisibility: Visibility
-    
+
+    // Vault: appearance (light/dark/system) selectable directly from the main settings menu (matches Android).
+    var appAppearance: AppAppearance = .system
+
     var bindings = SettingsScreenViewStateBindings()
 }
 
@@ -62,6 +66,7 @@ struct SettingsScreenViewStateBindings {
 enum SettingsScreenViewAction {
     case close
     case userDetails
+    case invite
     case analytics
     case appLock
     case reportBug
@@ -71,6 +76,7 @@ enum SettingsScreenViewAction {
     case linkNewDevice
     case manageAccount(url: URL)
     case notifications
+    case setAppearance(AppAppearance)
     case enableDeveloperOptions
     case developerOptions
     case advancedSettings

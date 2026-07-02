@@ -82,6 +82,14 @@ nonisolated extension String {
 }
 
 nonisolated extension String {
+    /// Vault: a Matrix user ID without its homeserver, e.g. "@mario:iswiss.ch" -> "@mario".
+    /// Used across the UI so users don't see the (always-identical) iSwiss domain. Display only —
+    /// never use for logic, lookups, links or anything that needs the full ID.
+    var withoutMatrixDomain: String {
+        guard hasPrefix("@"), let colonIndex = firstIndex(of: ":") else { return self }
+        return String(self[..<colonIndex])
+    }
+
     static func makeCanonicalAlias(aliasLocalPart: Self?, serverName: Self?) -> Self? {
         guard let aliasLocalPart, !aliasLocalPart.isEmpty,
               let serverName, !serverName.isEmpty else {

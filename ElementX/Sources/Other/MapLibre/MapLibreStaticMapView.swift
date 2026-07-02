@@ -17,10 +17,7 @@ struct MapLibreStaticMapView<PinAnnotation: View>: View {
     private let mapTilerAttributionPlacement: MapTilerAttributionPlacement
     private let mapSize: CGSize
     private let pinAnnotationView: PinAnnotation
-    
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var fetchAttempt = 0
-    
+
     init(coordinates: CLLocationCoordinate2D,
          zoomLevel: Double,
          attributionPlacement: MapTilerAttributionPlacement,
@@ -50,34 +47,15 @@ struct MapLibreStaticMapView<PinAnnotation: View>: View {
     
     var body: some View {
         GeometryReader { geometry in
-            if let url = mapURLBuilder.staticMapTileImageURL(for: colorScheme.mapStyle,
-                                                             coordinates: coordinates,
-                                                             zoomLevel: zoomLevel,
-                                                             size: mapSize, // temporary using a fixed size since the refresh doesn't work properly on the UITableView based timeline
-                                                             attribution: mapTilerAttributionPlacement) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        placeholderImage
-                    case .success(let image):
-                        ZStack {
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                            pinAnnotationView
-                        }
-                    case .failure(let error):
-                        let _ = MXLog.error("Failed retrieving tile with error: \(error.localizedDescription)")
-                        errorView
-                    @unknown default:
-                        EmptyView()
-                    }
-                }
-                .position(x: geometry.frame(in: .local).midX, y: geometry.frame(in: .local).midY)
-                .id(fetchAttempt)
-            } else {
+            // Vault: the free MapTiler key can't render static maps — it returns an HTTP 403 whose body is
+            // still a valid "invalid key" PNG, which AsyncImage would happily display. So skip the network
+            // fetch and show the blurred placeholder with the pin. Tapping the timeline row opens the
+            // interactive (vector) map, which the free key does support.
+            ZStack {
                 placeholderImage
+                pinAnnotationView
             }
+            .position(x: geometry.frame(in: .local).midX, y: geometry.frame(in: .local).midY)
         }
     }
     
@@ -85,33 +63,6 @@ struct MapLibreStaticMapView<PinAnnotation: View>: View {
         Image(asset: Asset.Images.mapBlurred)
             .resizable()
             .scaledToFill()
-    }
-    
-    private var errorView: some View {
-        Button {
-            fetchAttempt += 1
-        } label: {
-            placeholderImage
-                .overlay {
-                    VStack(spacing: 0) {
-                        CompoundIcon(\.restart)
-                        Text(L10n.actionStaticMapLoad)
-                    }
-                }
-        }
-    }
-}
-
-private extension ColorScheme {
-    var mapStyle: MapTilerStyle {
-        switch self {
-        case .light:
-            return .light
-        case .dark:
-            return .dark
-        @unknown default:
-            return .light
-        }
     }
 }
 

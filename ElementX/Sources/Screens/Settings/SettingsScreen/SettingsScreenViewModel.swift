@@ -40,6 +40,12 @@ class SettingsScreenViewModel: SettingsScreenViewModelType, SettingsScreenViewMo
         appSettings.$linkNewDeviceEnabled
             .weakAssign(to: \.state.showLinkNewDeviceButton, on: self)
             .store(in: &cancellables)
+
+        // Vault: keep the in-menu appearance picker in sync with the stored setting.
+        state.appAppearance = appSettings.appAppearance
+        appSettings.$appAppearance
+            .weakAssign(to: \.state.appAppearance, on: self)
+            .store(in: &cancellables)
         
         userSession.clientProxy.userAvatarURLPublisher
             .receive(on: DispatchQueue.main)
@@ -98,6 +104,8 @@ class SettingsScreenViewModel: SettingsScreenViewModelType, SettingsScreenViewMo
             actionsSubject.send(.close)
         case .userDetails:
             actionsSubject.send(.userDetails)
+        case .invite:
+            actionsSubject.send(.invite)
         case .linkNewDevice:
             actionsSubject.send(.linkNewDevice)
         case let .manageAccount(url):
@@ -118,6 +126,8 @@ class SettingsScreenViewModel: SettingsScreenViewModelType, SettingsScreenViewMo
             actionsSubject.send(.secureBackup)
         case .notifications:
             actionsSubject.send(.notifications)
+        case .setAppearance(let appAppearance):
+            appSettings.appAppearance = appAppearance
         case .advancedSettings:
             actionsSubject.send(.advancedSettings)
         case .labs:

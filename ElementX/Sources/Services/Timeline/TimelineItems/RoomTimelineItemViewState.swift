@@ -128,6 +128,11 @@ enum RoomTimelineItemType: Equatable {
     }
     
     var id: TimelineItemIdentifier {
+        underlyingItem.id
+    }
+
+    /// The wrapped timeline item, regardless of its concrete type.
+    var underlyingItem: RoomTimelineItemProtocol {
         switch self {
         case .text(let item as RoomTimelineItemProtocol),
              .separator(let item as RoomTimelineItemProtocol),
@@ -153,7 +158,7 @@ enum RoomTimelineItemType: Equatable {
              .callInvite(let item as RoomTimelineItemProtocol),
              .callNotification(let item as RoomTimelineItemProtocol),
              .liveLocation(let item as RoomTimelineItemProtocol):
-            return item.id
+            return item
         }
     }
     

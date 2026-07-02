@@ -160,9 +160,11 @@ class ClientProxy: ClientProxyProtocol {
         // Stop the sync and cancel the delegate (in that order) before the client is released. No need to pause
         // the client as it's being deallocated, so the SDK tears it down anyway. Capture the sync service strongly
         // as `self` is being deallocated.
+        vaultAutoRecoveryTask?.cancel()
+
         Task { [syncService, delegateHandle] in
             await syncService.stop()
-            
+
             // The delegate handle needs to be cancelled always after the sync stops
             delegateHandle?.cancel()
         }
@@ -298,14 +300,11 @@ class ClientProxy: ClientProxyProtocol {
     /// Vault: kick off auto-recovery so Secure Backup is bootstrapped/recovered from the
     /// backend passphrase and the session auto-verifies (no device-verification screen).
     private func setUpVaultAutoRecovery() {
-        guard let accessToken = try? client.session().accessToken else {
-            MXLog.warning("[Vault] auto-recovery: no access token, skipping")
-            return
-        }
-
+        // Read the token lazily on each attempt: on a restored session the persisted MAS token is
+        // expired until the SDK refreshes it via sync, so capturing it once here would always 401.
         let service = VaultAutoRecoveryService(secureBackupController: secureBackupController,
                                                inviteService: VaultInviteService(),
-                                               accessToken: accessToken)
+                                               accessTokenProvider: { [client] in try? client.session().accessToken })
         vaultAutoRecoveryTask = Task { await service.run() }
     }
 

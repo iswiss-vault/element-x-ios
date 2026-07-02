@@ -21,6 +21,7 @@ enum SettingsScreenCoordinatorAction {
     case logout
     case secureBackup
     case userDetails
+    case invite
     case analytics
     case appLock
     case bugReport
@@ -62,6 +63,8 @@ final class SettingsScreenCoordinator: CoordinatorProtocol {
                     actionsSubject.send(.dismiss)
                 case .userDetails:
                     actionsSubject.send(.userDetails)
+                case .invite:
+                    actionsSubject.send(.invite)
                 case .linkNewDevice:
                     actionsSubject.send(.linkNewDevice)
                 case let .manageAccount(url):

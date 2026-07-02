@@ -46,10 +46,11 @@ class AuthenticationStartScreenViewModel: AuthenticationStartScreenViewModelType
         let isClassicAppAccountAllowed = classicAppAccountProvider.map { appSettings.accountProviders.contains($0) } ?? false
         
         let initialViewState = if !appSettings.allowOtherAccountProviders {
-            // We don't show the create account button when custom providers are disallowed.
-            // The assumption here being that if you're running a custom app, your users will already be created.
+            // Vault keeps the create account button for its single provider: tapping it opens the
+            // invite-code registration page (see `.register` handling) instead of the OIDC create flow,
+            // which MAS doesn't support. Upstream hides it here, assuming a custom app pre-creates users.
             AuthenticationStartScreenViewState(serverName: appSettings.accountProviders.count == 1 ? appSettings.accountProviders[0] : nil,
-                                               showCreateAccountButton: false,
+                                               showCreateAccountButton: appSettings.showCreateAccountButton,
                                                showQRCodeLoginButton: isQRCodeScanningSupported,
                                                classicAppMode: isClassicAppAccountAllowed ? authenticationService.classicAppAccount.map { .welcomeBack($0) } : nil,
                                                hideBrandChrome: appSettings.hideBrandChrome)
@@ -95,7 +96,9 @@ class AuthenticationStartScreenViewModel: AuthenticationStartScreenViewModelType
         case .login:
             Task { await login() }
         case .register:
-            actionsSubject.send(.register)
+            // Vault: registration is invite-only via the web page (paste code + choose credentials),
+            // MAS has no OIDC create prompt. Open it instead of the native OIDC register flow.
+            appMediator.open(appSettings.accountRegistrationURL)
             
         case .continueWithClassic(let account):
             Task { await login(classicAppAccount: account) }

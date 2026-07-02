@@ -49,7 +49,7 @@ public class CompoundColors {
     init() {
         let tokens = CompoundColorTokens()
         self.tokens = tokens
-        
+
         // Vault: avatar/decorative colours in the brand palette (bordeaux / rosé / gold on ivory),
         // matching Vault Android (compound AvatarColors.kt) instead of Element's multi-hue set.
         decorativeColors = [
@@ -60,6 +60,31 @@ public class CompoundColors {
             .init(background: Color(vaultHex: 0x8A3F58), text: Color(vaultHex: 0xFAF7F2)),
             .init(background: Color(vaultHex: 0xD4B677), text: Color(vaultHex: 0x6B1F2A))
         ]
+
+        // Note: overrides below must run after all stored properties are initialised (they call `self`).
+
+        // Vault: rebrand Element's green accent to the Vault bordeaux across the semantic palette,
+        // for light and dark (mirrors Vault Android's green→bordeaux core remap). Success stays green.
+        let accent = Self.vaultDynamic(light: 0x6B1F2A, dark: 0xA53A4B)
+        let accentHovered = Self.vaultDynamic(light: 0x5A1A23, dark: 0xB8475A)
+        let accentPressed = Self.vaultDynamic(light: 0x4E1620, dark: 0xC25366)
+        override(\.bgAccentRest, with: accent)
+        override(\.bgAccentHovered, with: accentHovered)
+        override(\.bgAccentPressed, with: accentPressed)
+        override(\.bgAccentSelected, with: Self.vaultDynamic(light: 0x6B1F2A, dark: 0xA53A4B, alpha: 0.11))
+        override(\.iconAccentPrimary, with: accent)
+        override(\.iconAccentTertiary, with: accent)
+        override(\.textActionAccent, with: accent)
+
+        // Vault: warm brand backgrounds + text — light ivory / dark warm brown, surfaces and
+        // secondary text from the Vault palette. Semantic colours (critical red, success green) untouched.
+        override(\.bgCanvasDefault, with: Self.vaultDynamic(light: 0xFAF7F2, dark: 0x1A1614))
+        override(\.bgCanvasDefaultLevel1, with: Self.vaultDynamic(light: 0xF0E9DD, dark: 0x252220))
+        override(\.bgActionSecondaryRest, with: Self.vaultDynamic(light: 0xFAF7F2, dark: 0x1A1614))
+        override(\.bgSubtlePrimary, with: Self.vaultDynamic(light: 0xF0E9DD, dark: 0x252220))
+        override(\.bgSubtleSecondary, with: Self.vaultDynamic(light: 0xEAE1D2, dark: 0x2E2A26))
+        override(\.textPrimary, with: Self.vaultDynamic(light: 0x1A1614, dark: 0xF0E9DD))
+        override(\.textSecondary, with: Self.vaultDynamic(light: 0x6B6259, dark: 0xA89F94))
     }
     
     // MARK: - Decorative Colors
@@ -70,6 +95,13 @@ public class CompoundColors {
     
     public func decorativeColor(for contentID: String) -> DecorativeColor {
         decorativeColors[contentID.hashCode]
+    }
+
+    /// Vault: a colour that resolves to a different brand hex in light vs dark mode.
+    private static func vaultDynamic(light: UInt32, dark: UInt32, alpha: CGFloat = 1) -> Color {
+        Color(UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(vaultHex: dark, alpha: alpha) : UIColor(vaultHex: light, alpha: alpha)
+        })
     }
     
     // MARK: - Awaiting Semantic Tokens
@@ -116,6 +148,15 @@ private extension Color {
         self.init(red: Double((hex >> 16) & 0xFF) / 255,
                   green: Double((hex >> 8) & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+private extension UIColor {
+    convenience init(vaultHex hex: UInt32, alpha: CGFloat = 1) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255,
+                  green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255,
+                  alpha: alpha)
     }
 }
 

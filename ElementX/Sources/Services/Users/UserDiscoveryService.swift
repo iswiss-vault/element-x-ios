@@ -47,14 +47,23 @@ final class UserDiscoveryService: UserDiscoveryServiceProtocol {
     }
     
     private func profileIfPossible(with searchQuery: String) async -> UserProfileProxy? {
-        guard searchQuery.isMatrixIdentifier, searchQuery != clientProxy.userID else {
+        if searchQuery.isMatrixIdentifier {
+            guard searchQuery != clientProxy.userID else { return nil }
+            let getProfileResult = try? await clientProxy.profile(for: searchQuery).get()
+            // A full ID was typed explicitly, so show it even if the profile lookup fails.
+            return getProfileResult ?? .init(userID: searchQuery)
+        } else if searchQuery.isPlausibleLocalpart,
+                  let homeserver = clientProxy.userID.components(separatedBy: ":").last {
+            // Vault: also let users search by bare localpart (e.g. "sergio12"), building
+            // "@sergio12:iswiss.ch" against our homeserver so exact users appear even when they aren't
+            // returned by the directory search. Only surface it if the user ACTUALLY exists — no
+            // placeholder for partial/non-existent localparts (matches Vault Android).
+            let candidateUserID = "@\(searchQuery):\(homeserver)"
+            guard candidateUserID != clientProxy.userID else { return nil }
+            return try? await clientProxy.profile(for: candidateUserID).get()
+        } else {
             return nil
         }
-        
-        let getProfileResult = try? await clientProxy.profile(for: searchQuery).get()
-        
-        // fallback to a "local profile" if the profile api fails
-        return getProfileResult ?? .init(userID: searchQuery)
     }
     
     private func filterAccountOwner(_ profiles: [UserProfileProxy]) -> [UserProfileProxy] {
@@ -66,5 +75,10 @@ final class UserDiscoveryService: UserDiscoveryServiceProtocol {
 private extension String {
     var isMatrixIdentifier: Bool {
         MatrixEntityRegex.isMatrixUserIdentifier(self)
+    }
+
+    /// Vault: a bare Matrix localpart with no sigil or domain, e.g. "sergio12".
+    var isPlausibleLocalpart: Bool {
+        !isEmpty && !contains("@") && !contains(":") && !contains(where: \.isWhitespace)
     }
 }

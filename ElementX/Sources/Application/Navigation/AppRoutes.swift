@@ -86,7 +86,7 @@ struct AppRouteURLParser {
             AppGroupURLParser(),
             MatrixPermalinkParser(),
             ElementWebURLParser(domains: appSettings.elementWebHosts),
-            AccountProvisioningURLParser(domain: appSettings.accountProvisioningHost),
+            // Vault: account-provisioning deep links are not used (no iSwiss provisioning domain), parser removed.
             OAuthCallbackURLParser(redirectURL: appSettings.oAuthRedirectURL)
         ]
     }
@@ -105,9 +105,6 @@ struct AppRouteURLParser {
 // MARK: - URL Parsers
 
 /// Represents a type that can parse a `URL` into an `AppRoute`.
-///
-/// The following Universal Links are missing parsers.
-/// - mobile.element.io
 protocol URLParser {
     func route(from url: URL) -> AppRoute?
 }
@@ -183,24 +180,6 @@ private struct ElementWebURLParser: URLParser {
         }
         
         return url
-    }
-}
-
-/// The parser for user provisioning links.
-private struct AccountProvisioningURLParser: URLParser {
-    let domain: String
-    
-    func route(from url: URL) -> AppRoute? {
-        guard url.host() == domain else { return nil }
-        
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let serverName = components.queryItems?.first(where: { $0.name == AccountProvisioningParameters.CodingKeys.accountProvider.rawValue })?.value else {
-            return nil
-        }
-        
-        let loginHint = components.queryItems?.first { $0.name == AccountProvisioningParameters.CodingKeys.loginHint.rawValue }?.value
-        
-        return .accountProvisioningLink(.init(accountProvider: serverName, loginHint: loginHint))
     }
 }
 

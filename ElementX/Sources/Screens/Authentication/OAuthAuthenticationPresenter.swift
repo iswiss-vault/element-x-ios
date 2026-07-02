@@ -64,7 +64,8 @@ class OAuthAuthenticationPresenter: NSObject {
                 continuation.resume(returning: Response(url: url, isExternal: false, error: error))
             }
             
-            session.prefersEphemeralWebBrowserSession = false
+            // Vault: ephemeral session so iOS doesn't show the "wants to use <domain> to sign in" consent prompt.
+            session.prefersEphemeralWebBrowserSession = true
             session.presentationContextProvider = self
             session.additionalHeaderFields = [
                 "X-Element-User-Agent": UserAgentBuilder.makeASCIIUserAgent()

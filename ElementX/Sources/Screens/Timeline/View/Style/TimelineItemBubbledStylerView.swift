@@ -86,7 +86,7 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
             HStack(alignment: .top, spacing: 4) {
                 TimelineSenderAvatarView(timelineItem: timelineItem)
                 HStack(alignment: .center, spacing: 4) {
-                    Text(timelineItem.sender.displayName ?? timelineItem.sender.id)
+                    Text(timelineItem.sender.displayName ?? timelineItem.sender.id.withoutMatrixDomain)
                         .font(.compound.bodySMSemibold)
                         .foregroundColor(.compound.decorativeColor(for: timelineItem.sender.id).text)
                     

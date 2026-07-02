@@ -1712,3 +1712,7 @@
 
 "vault_delivered" = "Delivered";
 "vault_read" = "Read";
+
+"screen_root_footer_brand" = "An app by iSwiss Pay. When the Privacy of your communications (and your money) truly matters.";
+
+"screen_identity_confirmation_vault_configuring" = "Setting up your device…";

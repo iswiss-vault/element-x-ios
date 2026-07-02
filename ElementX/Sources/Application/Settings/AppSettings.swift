@@ -143,7 +143,6 @@ final nonisolated class AppSettings: @unchecked Sendable {
                   identityPinningViolationDetailsURL: URL,
                   historySharingDetailsURL: URL,
                   elementWebHosts: [String],
-                  accountProvisioningHost: String,
                   bugReportApplicationID: String,
                   analyticsTermsURL: URL?,
                   mapTilerConfiguration: MapTilerSettings.Configuration) {
@@ -163,7 +162,6 @@ final nonisolated class AppSettings: @unchecked Sendable {
         self.identityPinningViolationDetailsURL = identityPinningViolationDetailsURL
         self.historySharingDetailsURL = historySharingDetailsURL
         self.elementWebHosts = elementWebHosts
-        self.accountProvisioningHost = accountProvisioningHost
         self.bugReportApplicationID = bugReportApplicationID
         self.analyticsTermsURL = analyticsTermsURL
         mapTilerSettings = RemotePreference(.configuration(mapTilerConfiguration))
@@ -207,7 +205,7 @@ final nonisolated class AppSettings: @unchecked Sendable {
     /// TODO Vault: verificare/caricare l'asset sul web root (usato nel consenso OAuth/MAS — un 404 mostra un logo rotto).
     private(set) var logoURL: URL = "https://app.iswissvault.com/vault-icon.png"
     /// A URL that contains that app's copyright notice.
-    private(set) var copyrightURL: URL = "https://app.iswissvault.com"
+    private(set) var copyrightURL: URL = "https://app.iswissvault.com/terms"
     /// A URL that contains the app's Terms of use.
     private(set) var acceptableUseURL: URL = "https://app.iswissvault.com/acceptable-use"
     /// A URL that contains the app's Privacy Policy.
@@ -222,12 +220,14 @@ final nonisolated class AppSettings: @unchecked Sendable {
     private(set) var identityPinningViolationDetailsURL: URL = "https://app.iswissvault.com/help#encryption18"
     /// A URL describing how history sharing works
     private(set) var historySharingDetailsURL: URL = "https://app.iswissvault.com/help#e2ee-history-sharing"
+    /// Vault: web invite page where the logged-in user generates a shareable invite link (matches Android).
+    private(set) var inviteURL: URL = "https://invite.iswissvault.com/invito"
+    /// Vault is invite-only (MAS has no OIDC create prompt). "Create account" opens this page where the
+    /// user pastes their invite code and picks credentials (mirrors Vault Android's /mobile-register flow).
+    private(set) var accountRegistrationURL: URL = "https://invite.iswissvault.com/mobile-register"
 
     /// Any domains that Element web may be hosted on - used for handling links.
     private(set) var elementWebHosts = ["app.iswissvault.com"]
-    /// The domain that account provisioning links will be hosted on - used for handling the links.
-    /// TODO Vault: dominio provisioning (deep link) non ancora definito per iSwiss — rivedere col blocco MAS/associated domains.
-    private(set) var accountProvisioningHost = "mobile.element.io"
     /// The App Store URL for Element Pro, shown to the user when a homeserver requires that app.
     /// **Note:** This property isn't overridable as it in unexpected for forks to come across the error (or to even have a "Pro" app).
     let elementProAppStoreURL: URL = "https://apps.apple.com/app/element-pro-for-work/id6502951615"
@@ -281,8 +281,9 @@ final nonisolated class AppSettings: @unchecked Sendable {
         #endif
     }
     
-    /// TODO Vault: puntare al Sygnal di iSwiss quando il canale APNs sarà configurato (blocco push M3.3). Lasciato su matrix.org finché APNs non è pronto.
-    private(set) var pushGatewayBaseURL: URL = "https://matrix.org"
+    /// Vault: iSwiss Sygnal (APNs). Same gateway as Android (FCM). App entries in sygnal.yaml:
+    /// `ch.iswiss.vault.ios.prod` (production) and `.ios.dev` (sandbox), topic `ch.iswiss.vault`.
+    private(set) var pushGatewayBaseURL: URL = "https://push.iswissvault.com"
     var pushGatewayNotifyEndpoint: URL {
         pushGatewayBaseURL.appending(path: "_matrix/push/v1/notify")
     }
@@ -388,7 +389,8 @@ final nonisolated class AppSettings: @unchecked Sendable {
     
     /// Whether or not to show a warning on the media caption composer so the user knows
     /// that captions might not be visible to users who are using other Matrix clients.
-    let shouldShowMediaCaptionWarning = true
+    // Vault: disabled to match Android — no red caption warning in the WhatsApp-like flow.
+    let shouldShowMediaCaptionWarning = false
     
     // MARK: - Element Call
     
@@ -413,10 +415,12 @@ final nonisolated class AppSettings: @unchecked Sendable {
     // MARK: - Maps
     
     /// The locally-bundled MapTiler configuration.
+    // Vault: standard MapTiler styles (matches Android). Element's custom style UUIDs belong to Element's
+    // MapTiler account and 404 with our own key, so use the public basic-v2 styles instead.
     static let bundledMapTilerConfiguration = MapTilerSettings.Configuration(baseURL: "https://api.maptiler.com/maps",
                                                                              apiKey: Secrets.mapLibreAPIKey,
-                                                                             lightStyleID: "9bc819c8-e627-474a-a348-ec144fe3d810",
-                                                                             darkStyleID: "dea61faf-292b-4774-9660-58fcef89a7f3")
+                                                                             lightStyleID: "basic-v2",
+                                                                             darkStyleID: "basic-v2-dark")
     
     /// The resolved map tile settings. Defaults to ``MapTilerSettings.configuration(_:)`` with the
     /// bundled configuration and is remotely overridden with ``MapTilerSettings.url(_:)`` when

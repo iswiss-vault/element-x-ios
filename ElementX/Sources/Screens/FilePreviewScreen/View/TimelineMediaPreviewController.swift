@@ -274,7 +274,7 @@ private struct HeaderView: View {
         switch currentItem {
         case .media(let mediaItem):
             VStack(spacing: 0) {
-                Text(mediaItem.sender.displayName ?? mediaItem.sender.id)
+                Text(mediaItem.sender.displayName ?? mediaItem.sender.id.withoutMatrixDomain)
                     .font(.compound.bodySMSemibold)
                     .foregroundStyle(.compound.textPrimary)
                 Text(mediaItem.timestamp.formatted(date: .abbreviated, time: .omitted))
