@@ -51,6 +51,7 @@ struct VaultStoriesStripView: View {
 
     @State private var photosPickerItem: PhotosPickerItem?
     @State private var showPhotosPicker = false
+    @State private var showCamera = false
     @State private var pendingMedia: VaultPendingStoryMedia?
     @State private var showVideoTooLongAlert = false
     @State private var viewingMine = false
@@ -117,6 +118,25 @@ struct VaultStoriesStripView: View {
                              storyRoomID: contact.roomID,
                              context: context)
         }
+        .fullScreenCover(isPresented: $showCamera) {
+            VaultStoryCameraView { kind in
+                showCamera = false
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    pendingMedia = VaultPendingStoryMedia(kind: kind)
+                }
+            } onPickFromGallery: {
+                showCamera = false
+                // Wait for the camera cover to finish dismissing: presenting the picker
+                // while the dismissal is still animating silently drops it.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    showPhotosPicker = true
+                }
+            } onCancel: {
+                showCamera = false
+            }
+        }
         .fullScreenCover(item: $pendingMedia) { media in
             VaultStoryCaptionComposer(media: media) { caption in
                 switch media.kind {
@@ -153,15 +173,21 @@ struct VaultStoriesStripView: View {
                                 .frame(width: 60 + VaultStoryRing.frameOutset, height: 60 + VaultStoryRing.frameOutset)
                         }
                     }
-                if snapshot.myPages.isEmpty, !context.viewState.vaultStoryUploading {
+                if !context.viewState.vaultStoryUploading {
+                    // Always visible: with an active story the avatar tap opens the viewer,
+                    // so the + badge is the camera's only discoverable entry point.
                     Circle()
                         .fill(VaultStoryRing.gold)
                         .frame(width: 22, height: 22)
                         .overlay {
-                            Image(systemName: "plus")
-                                .font(.system(size: 12, weight: .bold))
+                            Image(systemName: snapshot.myPages.isEmpty ? "plus" : "camera.fill")
+                                .font(.system(size: snapshot.myPages.isEmpty ? 12 : 10, weight: .bold))
                                 .foregroundStyle(.white)
                         }
+                        .overlay {
+                            Circle().strokeBorder(.background, lineWidth: 1.5)
+                        }
+                        .onTapGesture { showCamera = true }
                 }
             }
             Text(context.viewState.vaultStoryUploading ? "Caricamento…" : "La tua storia")
@@ -172,13 +198,13 @@ struct VaultStoriesStripView: View {
         .frame(width: 76)
         .onTapGesture {
             if snapshot.myPages.isEmpty {
-                showPhotosPicker = true
+                showCamera = true
             } else {
                 viewingMine = true
             }
         }
         .onLongPressGesture {
-            showPhotosPicker = true
+            showCamera = true
         }
     }
 

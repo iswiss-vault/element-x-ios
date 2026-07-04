@@ -52,3 +52,7 @@ Secrets/vendor/*
 
 # Vault fork: contesto locale Claude Code, non committare upstream.
 CLAUDE.local.md
+
+# Local build output (Claude/dev builds)
+build-archive/
+build-release/
