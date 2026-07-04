@@ -165,20 +165,37 @@ class MediaEventsTimelineScreenViewModel: MediaEventsTimelineScreenViewModelType
         state.bindings.mediaPreviewSheetViewModel = sheetModel
     }
     
+    /// Vault: whether a gallery candidate is a view-once photo/video (its caption carries the sentinel).
+    private static func isViewOnce(_ itemViewState: RoomTimelineItemViewState) -> Bool {
+        switch itemViewState.type {
+        case .image(let item):
+            return ViewOnceMarker.isMarked(item.content.caption)
+        case .video(let item):
+            return ViewOnceMarker.isMarked(item.content.caption)
+        default:
+            return false
+        }
+    }
+
     private func updateWithTimelineViewState(_ timelineViewState: TimelineViewState) {
         var newGroups = [MediaEventsTimelineGroup]()
         var currentItems = [RoomTimelineItemViewState]()
         
         timelineViewState.timelineState.itemViewStates.filter { itemViewState in
+            // Vault: view-once ("evanescente") media must never appear in the room media gallery —
+            // that would let the recipient re-view it indefinitely, defeating the whole feature.
+            if Self.isViewOnce(itemViewState) {
+                return false
+            }
             switch itemViewState.type {
             case .image, .video:
-                state.bindings.screenMode == .media
+                return state.bindings.screenMode == .media
             case .audio, .file, .voice:
-                state.bindings.screenMode == .files
+                return state.bindings.screenMode == .files
             case .separator:
-                true
+                return true
             default:
-                false
+                return false
             }
         }.reversed().forEach { item in
             if case .separator(let item) = item.type {
