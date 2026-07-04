@@ -198,7 +198,10 @@ final class ElementCallWidgetDriver: WidgetCapabilitiesProvider, ElementCallWidg
             if widgetMessage.direction == .fromWidget {
                 switch widgetMessage.action {
                 case .hangup:
-                    break
+                    // Element Call can end with just `im.vector.hangup` and never send the
+                    // explicit Close (e.g. our self-hosted fork) — treat both as the end of
+                    // the call or the screen survives with a dead web view.
+                    actionsSubject.send(.callEnded)
                 case .close:
                     actionsSubject.send(.callEnded)
                 case .mediaState:
