@@ -94,6 +94,13 @@ nonisolated class NotificationHandler {
     }
     
     private func preprocessNotification(_ itemProxy: NotificationItemProxyProtocol) async -> NotificationProcessingResult {
+        // iSwiss Vault: stories rooms are infrastructure — a contact posting a story lands here as a
+        // normal message. Never notify for it (the story surfaces in the strip instead).
+        if itemProxy.roomDisplayName == "Le mie storie" {
+            MXLog.info("Discarding notification from a stories room")
+            return .processedShouldDiscard
+        }
+
         guard case let .timeline(event) = itemProxy.event else {
             return .shouldDisplay
         }

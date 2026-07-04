@@ -88,6 +88,7 @@ protocol VaultStoriesServiceProtocol {
 /// Stories are "active" for 24h; read receipts drive the "seen by" list.
 final class VaultStoriesService: VaultStoriesServiceProtocol {
     static let roomTopic = "iswiss.stories"
+    static let roomName = "Le mie storie"
     static let aliasPrefix = "#stories_"
     static let activeWindow: TimeInterval = 24 * 60 * 60
     /// Sentinel reaction key the author puts on their own story to pin it to "In evidenza" (Highlights).
@@ -105,7 +106,10 @@ final class VaultStoriesService: VaultStoriesServiceProtocol {
     }
 
     static func isStoriesRoom(_ summary: RoomSummary) -> Bool {
-        summary.topic == roomTopic || isStoriesRoom(canonicalAlias: summary.canonicalAlias)
+        // Sliding sync's room-list view often omits topic and canonical alias (they arrive only
+        // once the room is subscribed), so those checks miss a joined stories room the user never
+        // opened and it leaks into the chat list. The fixed name is the reliable signal.
+        summary.name == roomName || summary.topic == roomTopic || isStoriesRoom(canonicalAlias: summary.canonicalAlias)
     }
 
     // MARK: - Reading
