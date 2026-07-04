@@ -307,6 +307,9 @@ struct VaultStoryViewer: View {
     @State private var videoPlayer: AVPlayer?
     /// Keeps the SDK's temporary decrypted file alive while the video plays.
     @State private var videoHandle: MediaFileHandleProxy?
+    /// Next video pages downloaded and buffered ahead, keyed by page id, so advancing to a video
+    /// is an instant swap instead of a black download gap. Cleared on dismiss.
+    @State private var preloadedVideos: [String: (player: AVPlayer, handle: MediaFileHandleProxy)] = [:]
     /// A page whose media failed to load still auto-advances on the fixed window, so a single
     /// broken page never freezes the whole sequence.
     @State private var loadFailed = false
@@ -357,7 +360,11 @@ struct VaultStoryViewer: View {
         .task { context.send(viewAction: .vaultStoriesRefresh) }
         .task(id: page?.id) { await loadCurrentPage() }
         .onReceive(timer) { _ in advanceProgress() }
-        .onDisappear { videoPlayer?.pause() }
+        .onDisappear {
+            videoPlayer?.pause()
+            preloadedVideos.values.forEach { $0.player.pause() }
+            preloadedVideos.removeAll()
+        }
         .statusBarHidden()
         .sheet(isPresented: $showSeenBySheet) {
             NavigationStack {
@@ -716,8 +723,14 @@ struct VaultStoryViewer: View {
             context.send(viewAction: .vaultMarkStorySeen(roomID: storyRoomID, eventID: eventID, timestamp: page.timestamp))
         }
         if page.isVideo {
-            if case let .success(handle) = await context.mediaProvider?.loadFileFromSource(page.source, filename: "storia.mp4") ?? .failure(.failedRetrievingFile),
-               let url = handle.url {
+            if let preloaded = preloadedVideos.removeValue(forKey: page.id) {
+                // Already downloaded and buffered while the previous page played — instant swap.
+                videoHandle = preloaded.handle
+                videoPlayer = preloaded.player
+                // Preloaded player was created but never played, so it's already at the start.
+                preloaded.player.play()
+            } else if case let .success(handle) = await context.mediaProvider?.loadFileFromSource(page.source, filename: "storia.mp4") ?? .failure(.failedRetrievingFile),
+                      let url = handle.url {
                 videoHandle = handle
                 let player = AVPlayer(url: url)
                 videoPlayer = player
@@ -730,6 +743,23 @@ struct VaultStoryViewer: View {
             image = loaded
         } else {
             loadFailed = true
+        }
+        // Buffer the next video (if any) so the upcoming transition has no black gap.
+        Task { await preloadNextVideo() }
+    }
+
+    /// Downloads and buffers the next page's video ahead of time, without blocking the current one.
+    private func preloadNextVideo() async {
+        let nextIndex = pageIndex + 1
+        guard pages.indices.contains(nextIndex) else { return }
+        let next = pages[nextIndex]
+        guard next.isVideo, preloadedVideos[next.id] == nil else { return }
+        if case let .success(handle) = await context.mediaProvider?.loadFileFromSource(next.source, filename: "storia.mp4") ?? .failure(.failedRetrievingFile),
+           let url = handle.url {
+            // Create the player so it starts buffering; leave it paused until we switch to it.
+            let player = AVPlayer(url: url)
+            player.pause()
+            preloadedVideos[next.id] = (player, handle)
         }
     }
 
@@ -787,10 +817,13 @@ struct VaultStoryCaptionComposer: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(.black.opacity(0.35)))
                     }
                     Spacer()
                 }
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
                 Spacer()
                 VStack(spacing: 10) {
                     TextField("Aggiungi una didascalia…", text: $caption)
@@ -881,6 +914,9 @@ struct VaultVideoPlayerView: UIViewRepresentable {
         let view = VaultPlayerLayerView()
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspect
+        // Display-only: without this the full-screen player view swallows touches meant for the
+        // controls layered above it (e.g. the composer's cancel X and the viewer's tap zones).
+        view.isUserInteractionEnabled = false
         return view
     }
 
