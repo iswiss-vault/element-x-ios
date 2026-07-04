@@ -968,8 +968,14 @@ class ClientProxy: ClientProxyProtocol {
             }
             
             for member in members where member.isActive && member.userID != userID {
-                users.append(.init(userID: member.userID, displayName: member.displayName, avatarURL: member.avatarURL))
-                
+                var user = UserProfileProxy(userID: member.userID, displayName: member.displayName, avatarURL: member.avatarURL)
+                // Vault: the server strips profiles from invite events (privacy hardening), so a
+                // pending DM invitee would surface as "user not found" — resolve the profile instead.
+                if !user.isVerified, case let .success(profile) = await profile(for: member.userID) {
+                    user = profile
+                }
+                users.append(user)
+
                 // Return early to avoid unnecessary work
                 if users.count >= maxResultsToReturn {
                     return users.elements
@@ -1556,7 +1562,7 @@ private extension TimelineMediaVisibility {
 private extension CreateRoomAccessType {
     var isEncrypted: Bool {
         switch self {
-        case .public:
+        case .public, .privateUnencrypted:
             false
         default:
             true
@@ -1583,11 +1589,11 @@ private extension CreateRoomAccessType {
             .restricted(rules: [.roomMembership(roomID: spaceID)])
         case .askToJoinWithSpaceMembers(let spaceID):
             .knockRestricted(rules: [.roomMembership(roomID: spaceID)])
-        case .private, .public:
+        case .private, .privateUnencrypted, .public:
             nil
         }
     }
-    
+
     var isAskToJoin: Bool {
         switch self {
         case .askToJoin, .askToJoinWithSpaceMembers:

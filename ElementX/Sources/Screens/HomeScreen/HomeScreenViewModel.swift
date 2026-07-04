@@ -23,6 +23,10 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     
     private let roomSummaryProvider: RoomSummaryProviderProtocol?
     
+    // Vault stories (Telegram-style, parity with the Android fork).
+    private lazy var vaultStoriesService: VaultStoriesServiceProtocol = VaultStoriesService(clientProxy: userSession.clientProxy)
+    private var lastHandledDossierQuery: String?
+    
     private var actionsSubject: PassthroughSubject<HomeScreenViewModelAction, Never> = .init()
     var actions: AnyPublisher<HomeScreenViewModelAction, Never> {
         actionsSubject.eraseToAnyPublisher()
@@ -53,6 +57,12 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
             state.isRoomListSearchEnabled = false
         }
         
+        // Vault: the stories strip has no live subscription, so a story posted while the app
+        // was in the background would never show up — refresh whenever we come back.
+        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in self?.refreshVaultStories() }
+            .store(in: &cancellables)
+
         userSession.clientProxy.userAvatarURLPublisher
             .receive(on: DispatchQueue.main)
             .weakAssign(to: \.state.userAvatarURL, on: self)
@@ -159,8 +169,24 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         isSearchFieldFocused
             .combineLatest(searchQuery, activeFilters, spaceFilterSubject)
             .removeDuplicates { $0 == $1 }
-            .sink { [weak self] isSearchFieldFocused, _, _, _ in
+            .sink { [weak self] isSearchFieldFocused, searchQuery, _, _ in
                 guard let self else { return }
+                // Vault: a secret code typed in the chat search opens the hidden dossier. We must NOT
+                // clear the search text here — fighting the search field is what caused the dossier to
+                // reopen endlessly. Instead we remember the handled text and only open once for it; any
+                // genuinely different search re-arms the trigger.
+                if searchQuery != self.lastHandledDossierQuery {
+                    if let mode = DossierService.shared.resolve(searchQuery) {
+                        MXLog.info("Vault dossier code recognised, opening \(mode.rawValue) vault")
+                        self.lastHandledDossierQuery = searchQuery
+                        self.state.bindings.isSearchFieldFocused = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            self.state.bindings.dossierMode = mode
+                        }
+                        return
+                    }
+                    self.lastHandledDossierQuery = nil
+                }
                 // isSearchFieldFocused` is sometimes turning to true after cancelling the search. So to be extra sure we are updating the values correctly we read them directly in the next run loop, and we add a small delay if the value has changed
                 let delay = isSearchFieldFocused == self.context.viewState.bindings.isSearchFieldFocused ? 0.0 : 0.05
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
@@ -178,6 +204,50 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     
     override func process(viewAction: HomeScreenViewAction) {
         switch viewAction {
+        case .vaultStoriesRefresh:
+            refreshVaultStories()
+            scheduleInitialStoriesRefreshIfNeeded()
+        case .vaultPostStory(let imageData, let mimeType, let caption):
+            state.vaultStoryUploading = true
+            Task {
+                _ = await self.vaultStoriesService.postStory(imageData: imageData, mimeType: mimeType, caption: caption)
+                self.state.vaultStories = await self.vaultStoriesService.snapshot()
+                self.state.vaultStoryUploading = false
+            }
+        case .vaultPostVideoStory(let fileURL, let mimeType, let duration, let caption):
+            state.vaultStoryUploading = true
+            Task {
+                _ = await self.vaultStoriesService.postVideoStory(fileURL: fileURL, mimeType: mimeType, duration: duration, caption: caption)
+                try? FileManager.default.removeItem(at: fileURL)
+                self.state.vaultStories = await self.vaultStoriesService.snapshot()
+                self.state.vaultStoryUploading = false
+            }
+        case .vaultMarkStorySeen(let roomID, let eventID, let timestamp):
+            Task {
+                await self.vaultStoriesService.markSeen(roomID: roomID, eventID: eventID, timestamp: timestamp)
+                self.refreshVaultStories()
+            }
+        case .vaultReactToStory(let roomID, let eventID, let emoji):
+            Task { await self.vaultStoriesService.react(roomID: roomID, eventID: eventID, emoji: emoji) }
+        case .vaultReplyToStory(let roomID, let text):
+            Task {
+                _ = await self.vaultStoriesService.reply(toStoryIn: roomID, text: text)
+                self.refreshVaultStories()
+            }
+        case .vaultToggleHighlight(let roomID, let eventID):
+            Task {
+                await self.vaultStoriesService.toggleHighlight(roomID: roomID, eventID: eventID)
+                self.refreshVaultStories()
+            }
+        case .vaultOpenDM(let userID):
+            Task {
+                // Open the existing DM with this viewer, or create one (matches Android's findDM ?? createDM).
+                if case let .success(roomID?) = userSession.clientProxy.directRoomForUserID(userID) {
+                    actionsSubject.send(.presentRoom(roomIdentifier: roomID))
+                } else if case let .success(roomID) = await userSession.clientProxy.createDirectRoom(with: userID, expectedRoomName: nil) {
+                    actionsSubject.send(.presentRoom(roomIdentifier: roomID))
+                }
+            }
         case .selectRoom(let roomIdentifier):
             actionsSubject.send(.presentRoom(roomIdentifier: roomIdentifier))
         case .detachRoom(let roomIdentifier):
@@ -324,6 +394,7 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                 self?.updateRooms()
             }
             .store(in: &cancellables)
+        
     }
     
     private func updateRoomListMode(with roomSummaryProviderState: RoomSummaryProviderState) {
@@ -359,6 +430,27 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         }
     }
     
+    private var isRefreshingVaultStories = false
+    private var didScheduleInitialStoriesRefresh = false
+    
+    private func scheduleInitialStoriesRefreshIfNeeded() {
+        guard !didScheduleInitialStoriesRefresh else { return }
+        didScheduleInitialStoriesRefresh = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            self?.refreshVaultStories()
+        }
+    }
+    
+    private func refreshVaultStories() {
+        guard !isRefreshingVaultStories else { return }
+        isRefreshingVaultStories = true
+        Task {
+            self.state.vaultStories = await self.vaultStoriesService.snapshot()
+            self.isRefreshingVaultStories = false
+        }
+    }
+    
     private func updateRooms() {
         guard let roomSummaryProvider else {
             MXLog.error("Room summary provider unavailable")
@@ -369,6 +461,8 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         let seenInvites = appSettings.seenInvites
         
         for summary in roomSummaryProvider.roomListPublisher.value {
+            // Vault: stories rooms live in the stories strip, not in the chat list.
+            if VaultStoriesService.isStoriesRoom(summary) { continue }
             let room = HomeScreenRoom(summary: summary,
                                       roomListActivityVisibility: appSettings.roomListActivityVisibility,
                                       seenInvites: seenInvites)

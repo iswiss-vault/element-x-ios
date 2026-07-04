@@ -113,7 +113,18 @@ struct HomeScreenContent: View {
     
     @ViewBuilder
     private var topSection: some View {
-        // An empty VStack causes glitches within the room list
+        // An empty VStack causes glitches within the room list; the Vault stories strip is
+        // always present so the stack is never empty.
+        VStack(spacing: 0) {
+            VaultStoriesStripView(context: context)
+            innerTopSection
+        }
+        .background(Color.compound.bgCanvasDefault)
+        .readHeight($topSectionHeight)
+    }
+    
+    @ViewBuilder
+    private var innerTopSection: some View {
         if context.viewState.shouldShowFilters || context.viewState.shouldShowBanner {
             VStack(spacing: 0) {
                 if context.viewState.shouldShowFilters {
@@ -126,8 +137,6 @@ struct HomeScreenContent: View {
                     HomeScreenNewSoundBanner { context.send(viewAction: .dismissNewSoundBanner) }
                 }
             }
-            .background(Color.compound.bgCanvasDefault)
-            .readHeight($topSectionHeight)
         }
     }
     

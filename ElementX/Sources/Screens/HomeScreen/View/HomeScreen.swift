@@ -33,6 +33,12 @@ struct HomeScreen: View {
             .track(screen: .Home)
             .toolbarBloom(hasSearchBar: true)
             .sentryTrace("\(Self.self)")
+            .fullScreenCover(item: $context.dossierMode) { mode in
+                DossierScreen(mode: mode) {
+                    context.dossierMode = nil
+                    context.isSearchFieldFocused = false
+                }
+            }
             .sheet(item: $context.spaceFiltersViewModel) { vm in
                 ChatsSpaceFiltersScreen(context: vm.context)
                     .navigationTransition(.zoom(sourceID: NavigationTransitionSourceID.spaceFilters,
@@ -56,7 +62,9 @@ struct HomeScreen: View {
             settingsButton
                 .buttonStyle(.borderless)
         }
-        
+        // The avatar is a photo, so drop the iOS 26 glass button chrome — it reads as an ugly white ring around it.
+        .backportSharedBackgroundVisibility(.hidden)
+
         ToolbarItem(placement: .primaryAction) {
             if #available(iOS 26, *) {
                 newRoomButton

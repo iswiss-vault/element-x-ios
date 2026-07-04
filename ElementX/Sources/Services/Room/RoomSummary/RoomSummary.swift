@@ -54,6 +54,8 @@ nonisolated struct RoomSummary {
     let unreadNotificationsCount: UInt
     let notificationMode: RoomNotificationModeProxy?
     let canonicalAlias: String?
+    // Vault — used to recognise stories rooms regardless of alias state sync.
+    var topic: String? = nil
     let alternativeAliases: Set<String>
     
     let hasOngoingCall: Bool

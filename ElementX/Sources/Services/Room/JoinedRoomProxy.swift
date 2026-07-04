@@ -184,6 +184,17 @@ class JoinedRoomProxy: JoinedRoomProxyProtocol {
         }
     }
     
+    // Vault — raw event send for the stories feature (m.image + iswiss.story metadata).
+    func sendRawEvent(eventType: String, content: String) async -> Result<Void, RoomProxyError> {
+        do {
+            try await room.sendRaw(eventType: eventType, content: content)
+            return .success(())
+        } catch {
+            MXLog.error("Failed sending raw event of type \(eventType): \(error)")
+            return .failure(.sdkError(error))
+        }
+    }
+
     func threadTimeline(eventID: String) async -> Result<TimelineProxyProtocol, RoomProxyError> {
         do {
             let sdkTimeline = try await room.timelineWithConfiguration(configuration: .init(focus: .thread(rootEventId: eventID),

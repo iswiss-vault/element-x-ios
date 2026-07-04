@@ -63,7 +63,7 @@ targets:
         # approva la capability "Notification Filtering" per il team/bundle id. Serve a CXProvider
         # .reportNewIncomingVoIPPushPayload (NSE) per FAR SQUILLARE le chiamate in arrivo. Senza approvazione
         # la firma device fallisce, quindi resta rimosso e le chiamate arrivano come notifica silenziosa.
-        # Ultimo check: 2 lug 2026 pomeriggio, ancora non approvata.
+        # Ultimo check: 3 lug 2026 ~18:40, ancora non approvata (test firma fallito).
         com.apple.security.application-groups:
         - $(APP_GROUP_IDENTIFIER)
         keychain-access-groups:

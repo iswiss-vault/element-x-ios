@@ -364,6 +364,7 @@ class RoomSummaryProvider: RoomSummaryProviderProtocol {
                            unreadNotificationsCount: UInt(roomInfo.numUnreadNotifications),
                            notificationMode: notificationMode,
                            canonicalAlias: roomInfo.canonicalAlias,
+                           topic: roomInfo.topic,
                            alternativeAliases: .init(roomInfo.alternativeAliases),
                            hasOngoingCall: roomInfo.hasRoomCall,
                            activeCallIntent: activeCallIntent.map { .init(rustCallIntent: $0) },

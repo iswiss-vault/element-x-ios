@@ -54,10 +54,12 @@ enum CreateRoomAccessType: Equatable {
     case askToJoinWithSpaceMembers(spaceID: String)
     case askToJoin
     case `private`
-    
+    /// Private (invite-only) but NOT encrypted — used by Vault stories rooms so contacts can read them.
+    case privateUnencrypted
+
     var isVisibilityPrivate: Bool {
         switch self {
-        case .private, .spaceMembers, .askToJoinWithSpaceMembers:
+        case .private, .privateUnencrypted, .spaceMembers, .askToJoinWithSpaceMembers:
             true
         case .public, .askToJoin:
             false
@@ -188,7 +190,7 @@ protocol ClientProxyProtocol: AnyObject {
                     userIDs: [String],
                     avatarURL: URL?,
                     aliasLocalPart: String?) async -> Result<String, ClientProxyError>
-    
+
     func joinRoom(_ roomID: String, via: [String]) async -> Result<Void, ClientProxyError>
     
     func joinRoomAlias(_ roomAlias: String) async -> Result<Void, ClientProxyError>

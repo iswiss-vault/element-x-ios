@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import UniformTypeIdentifiers
 
 nonisolated enum EventBasedMessageTimelineItemContentType: Hashable {
     case audio(AudioRoomTimelineItemContent)
@@ -65,6 +66,24 @@ nonisolated extension EventBasedMessageTimelineItemProtocol {
             content.formattedCaption
         case .emote, .notice, .text, .location, .voice:
             nil
+        }
+    }
+
+    /// iSwiss Vault — the downloadable media behind this message, if any (used by "Salva nel dossier").
+    var vaultDossierMedia: (source: MediaSourceProxy, filename: String, mimeType: String)? {
+        switch contentType {
+        case .audio(let content), .voice(let content):
+            guard let source = content.source else { return nil }
+            return (source, content.filename, source.mimeType ?? content.contentType?.preferredMIMEType ?? "application/octet-stream")
+        case .file(let content):
+            guard let source = content.source else { return nil }
+            return (source, content.filename, source.mimeType ?? content.contentType?.preferredMIMEType ?? "application/octet-stream")
+        case .image(let content):
+            return (content.imageInfo.source, content.filename, content.imageInfo.mimeType ?? "application/octet-stream")
+        case .video(let content):
+            return (content.videoInfo.source, content.filename, content.videoInfo.mimeType ?? "application/octet-stream")
+        case .emote, .notice, .text, .location:
+            return nil
         }
     }
 }

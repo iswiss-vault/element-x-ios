@@ -50,6 +50,16 @@ enum HomeScreenViewAction {
     
     case acceptInvite(roomIdentifier: String)
     case declineInvite(roomIdentifier: String)
+    
+    // Vault stories
+    case vaultStoriesRefresh
+    case vaultPostStory(imageData: Data, mimeType: String, caption: String?)
+    case vaultPostVideoStory(fileURL: URL, mimeType: String, duration: TimeInterval, caption: String?)
+    case vaultMarkStorySeen(roomID: String, eventID: String, timestamp: Date)
+    case vaultReactToStory(roomID: String, eventID: String, emoji: String)
+    case vaultReplyToStory(roomID: String, text: String)
+    case vaultOpenDM(userID: String)
+    case vaultToggleHighlight(roomID: String, eventID: String)
 }
 
 enum HomeScreenRoomListMode: CustomStringConvertible {
@@ -90,6 +100,8 @@ enum HomeScreenSecurityBannerMode: Equatable {
 }
 
 struct HomeScreenViewState: BindableState {
+    var vaultStories = VaultStoriesSnapshot()
+    var vaultStoryUploading = false
     let userID: String
     var userDisplayName: String?
     var userAvatarURL: URL?
@@ -158,6 +170,7 @@ struct HomeScreenViewStateBindings {
     var filtersState: RoomListFiltersState
     var searchQuery = ""
     var isSearchFieldFocused = false
+    var dossierMode: DossierMode?
     
     var alertInfo: AlertInfo<UUID>?
     var leaveRoomAlertItem: LeaveRoomAlertItem?

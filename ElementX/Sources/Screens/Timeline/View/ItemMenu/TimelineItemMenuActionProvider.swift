@@ -83,6 +83,11 @@ struct TimelineItemMenuActionProvider {
         if item.isRemoteMessage {
             actions.append(.copyPermalink)
         }
+
+        // iSwiss Vault: any media/file message can be saved into the hidden dossier (parity with Android).
+        if let messageItem = item as? EventBasedMessageTimelineItemProtocol, messageItem.vaultDossierMedia != nil {
+            actions.append(.saveToDossier)
+        }
         
         if canCurrentUserPin, let eventID = item.id.eventID {
             actions.append(pinnedEventIDs.contains(eventID) ? .unpin : .pin)

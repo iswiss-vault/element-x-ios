@@ -196,6 +196,10 @@ class TimelineInteractionHandler {
             actionsSubject.send(.viewInRoomTimeline(eventID: eventID))
         case .downloadMedia:
             break // Handled inline in the media preview screen.
+        case .saveToDossier:
+            guard let messageTimelineItem = timelineItem as? EventBasedMessageTimelineItemProtocol,
+                  let media = messageTimelineItem.vaultDossierMedia else { return }
+            saveMediaToDossier(media)
         case .translate:
             guard let messageTimelineItem = timelineItem as? EventBasedMessageTimelineItemProtocol else { return }
             actionsSubject.send(.showTranslation(text: messageTimelineItem.body))
@@ -206,6 +210,25 @@ class TimelineInteractionHandler {
         }
     }
     
+    // iSwiss Vault — download the media and copy it, re-encrypted, into the hidden dossier (parity with Android).
+    private func saveMediaToDossier(_ media: (source: MediaSourceProxy, filename: String, mimeType: String)) {
+        Task {
+            switch await userSession.mediaProvider.loadFileFromSource(media.source, filename: media.filename) {
+            case .success(let handle):
+                guard let url = handle.url,
+                      let data = await Task.detached(operation: { try? Data(contentsOf: url) }).value,
+                      DossierService.shared.add(.real, displayName: media.filename, mimeType: media.mimeType, content: data) != nil else {
+                    actionsSubject.send(.displayErrorToast("Impossibile salvare nel dossier"))
+                    return
+                }
+                userIndicatorController.submitIndicator(UserIndicator(title: "Salvato nel dossier", icon: \.check))
+            case .failure(let error):
+                MXLog.error("Failed saving media to dossier: \(error)")
+                actionsSubject.send(.displayErrorToast("Impossibile salvare nel dossier"))
+            }
+        }
+    }
+
     private func processEditMessageEvent(_ messageTimelineItem: EventBasedMessageTimelineItemProtocol) {
         guard case let .event(_, eventOrTransactionID) = messageTimelineItem.id else {
             MXLog.error("Failed editing message, missing event id")

@@ -98,7 +98,12 @@ protocol JoinedRoomProxyProtocol: RoomProxyProtocol {
     func timelineFocusedOnEvent(eventID: String, numberOfEvents: UInt16) async -> Result<TimelineProxyProtocol, RoomProxyError>
     
     func threadTimeline(eventID: String) async -> Result<TimelineProxyProtocol, RoomProxyError>
-    
+
+    /// Vault — sends a raw custom message-like event (arbitrary `eventType` + JSON `content`).
+    /// Surfaces the Rust SDK's `Room.sendRaw`; used by stories to attach `iswiss.story` metadata
+    /// to an `m.image`. A default lives in a protocol extension so generated mocks stay valid.
+    func sendRawEvent(eventType: String, content: String) async -> Result<Void, RoomProxyError>
+
     func threadListService() -> RoomThreadListServiceProxyProtocol
     
     func loadOrFetchEventDetails(for eventID: String) async -> Result<TimelineEvent, RoomProxyError>
@@ -235,5 +240,12 @@ extension JoinedRoomProxyProtocol {
             .compactMap { $0.userID.split(separator: ":").last.map(String.init) }
             .uniqued()
             .prefix(maxCount)
+    }
+}
+
+// Vault — default so Sourcery-generated mocks keep compiling without regeneration.
+extension JoinedRoomProxyProtocol {
+    func sendRawEvent(eventType: String, content: String) async -> Result<Void, RoomProxyError> {
+        .failure(.eventNotFound)
     }
 }
