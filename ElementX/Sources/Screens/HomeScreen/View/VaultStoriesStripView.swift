@@ -309,7 +309,9 @@ struct VaultStoryViewer: View {
     @State private var videoHandle: MediaFileHandleProxy?
     /// Next video pages downloaded and buffered ahead, keyed by page id, so advancing to a video
     /// is an instant swap instead of a black download gap. Cleared on dismiss.
-    @State private var preloadedVideos: [String: (player: AVPlayer, handle: MediaFileHandleProxy)] = [:]
+    @State private var preloadedVideos: [String: (player: AVPlayer, handle: MediaFileHandleProxy, poster: UIImage?)] = [:]
+    /// The current video's first frame, shown behind the player so the swap never flashes black.
+    @State private var videoPoster: UIImage?
     /// A page whose media failed to load still auto-advances on the fixed window, so a single
     /// broken page never freezes the whole sequence.
     @State private var loadFailed = false
@@ -327,6 +329,15 @@ struct VaultStoryViewer: View {
             Color.black.ignoresSafeArea()
 
             if page?.isVideo == true, let videoPlayer {
+                // Poster (the video's first frame) sits behind the player, which is transparent
+                // until it draws its own first frame — so a page-to-page video swap never flashes
+                // black while the new layer warms up.
+                if let videoPoster {
+                    Image(uiImage: videoPoster)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 VaultVideoPlayerView(player: videoPlayer)
                     .ignoresSafeArea()
             } else if let image {
@@ -716,6 +727,7 @@ struct VaultStoryViewer: View {
         guard let page else { return }
         image = nil
         loadFailed = false
+        videoPoster = nil
         videoPlayer?.pause()
         videoPlayer = nil
         videoHandle = nil
@@ -724,7 +736,9 @@ struct VaultStoryViewer: View {
         }
         if page.isVideo {
             if let preloaded = preloadedVideos.removeValue(forKey: page.id) {
-                // Already downloaded and buffered while the previous page played — instant swap.
+                // Already downloaded and buffered while the previous page played — instant swap,
+                // with its first frame shown immediately so nothing flashes black.
+                videoPoster = preloaded.poster
                 videoHandle = preloaded.handle
                 videoPlayer = preloaded.player
                 // Preloaded player was created but never played, so it's already at the start.
@@ -732,6 +746,7 @@ struct VaultStoryViewer: View {
             } else if case let .success(handle) = await context.mediaProvider?.loadFileFromSource(page.source, filename: "storia.mp4") ?? .failure(.failedRetrievingFile),
                       let url = handle.url {
                 videoHandle = handle
+                videoPoster = await posterFrame(from: url)
                 let player = AVPlayer(url: url)
                 videoPlayer = player
                 player.play()
@@ -756,10 +771,22 @@ struct VaultStoryViewer: View {
         guard next.isVideo, preloadedVideos[next.id] == nil else { return }
         if case let .success(handle) = await context.mediaProvider?.loadFileFromSource(next.source, filename: "storia.mp4") ?? .failure(.failedRetrievingFile),
            let url = handle.url {
+            let poster = await posterFrame(from: url)
             // Create the player so it starts buffering; leave it paused until we switch to it.
             let player = AVPlayer(url: url)
             player.pause()
-            preloadedVideos[next.id] = (player, handle)
+            preloadedVideos[next.id] = (player, handle, poster)
+        }
+    }
+
+    /// The first frame of a local video, shown behind the player during a swap so it never flashes black.
+    private func posterFrame(from url: URL) async -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        return await withCheckedContinuation { continuation in
+            generator.generateCGImageAsynchronously(for: .zero) { cgImage, _, _ in
+                continuation.resume(returning: cgImage.map { UIImage(cgImage: $0) })
+            }
         }
     }
 
