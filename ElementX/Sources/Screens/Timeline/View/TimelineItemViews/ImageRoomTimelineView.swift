@@ -87,6 +87,7 @@ struct ImageRoomTimelineView: View {
         Button {
             guard !viewOnceOpened, let key = viewOnceKey else { return }
             ViewOnceStore.shared.markAsOpened(key)
+            context?.send(viewAction: .markViewOnceOpened(itemID: timelineItem.id))
             context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
         } label: {
             VStack(spacing: 8) {

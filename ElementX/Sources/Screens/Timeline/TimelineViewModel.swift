@@ -160,6 +160,13 @@ class TimelineViewModel: TimelineViewModelType, TimelineViewModelProtocol {
             Task { await timelineController.processItemDisappearance(id) }
         case .mediaTapped(let id):
             Task { await handleMediaTapped(with: id) }
+        case .markViewOnceOpened(let id):
+            // Best-effort redaction so the view-once media disappears server-side too. Redacting
+            // another user's event needs a power level the receiver usually lacks, so a failure is
+            // expected in DMs and only means it stays on the sender's other devices; the local
+            // "opened" record (ViewOnceStore) keeps it locked here regardless.
+            guard case let .event(_, eventOrTransactionID) = id else { break }
+            Task { await timelineController.redact(eventOrTransactionID) }
         case .itemSendInfoTapped(let itemID):
             handleItemSendInfoTapped(itemID: itemID)
         case .toggleReaction(let emoji, let itemID):

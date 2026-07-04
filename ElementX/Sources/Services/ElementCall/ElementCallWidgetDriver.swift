@@ -198,12 +198,15 @@ final class ElementCallWidgetDriver: WidgetCapabilitiesProvider, ElementCallWidg
             if widgetMessage.direction == .fromWidget {
                 switch widgetMessage.action {
                 case .hangup:
-                    // Element Call can end with just `im.vector.hangup` and never send the
-                    // explicit Close (e.g. our self-hosted fork) — treat both as the end of
-                    // the call or the screen survives with a dead web view.
-                    actionsSubject.send(.callEnded)
+                    // Element Call can end with just `im.vector.hangup` and never send the explicit
+                    // Close (e.g. our self-hosted fork), so hangup has to end the call too or the
+                    // screen survives with a dead web view. But end it after a short grace period:
+                    // tearing the web view down the instant hangup arrives can cut off Element
+                    // Call's RTC-membership leave, leaving the user a "ghost" participant until the
+                    // server times out. A Close arriving in the meantime ends it immediately.
+                    endCall(afterGracePeriod: true)
                 case .close:
-                    actionsSubject.send(.callEnded)
+                    endCall(afterGracePeriod: false)
                 case .mediaState:
                     guard let audioEnabled = widgetMessage.data.audioEnabled,
                           let videoEnabled = widgetMessage.data.videoEnabled else {
@@ -217,6 +220,33 @@ final class ElementCallWidgetDriver: WidgetCapabilitiesProvider, ElementCallWidg
         } catch {
             // Not all actions are supported
             MXLog.verbose("Failed processing widget message with error: \(error)")
+        }
+    }
+
+    private static let hangupGracePeriod: Duration = .seconds(2)
+
+    private var didEndCall = false
+    private var callEndTask: Task<Void, Never>?
+
+    /// Ends the call exactly once. `afterGracePeriod` delays the end so a widget-initiated hangup can
+    /// finish leaving the RTC session; an immediate end (Close) still fires right away and cancels
+    /// any pending grace period.
+    private func endCall(afterGracePeriod: Bool) {
+        guard !didEndCall else { return }
+
+        guard afterGracePeriod else {
+            callEndTask?.cancel()
+            didEndCall = true
+            actionsSubject.send(.callEnded)
+            return
+        }
+
+        guard callEndTask == nil else { return }
+        callEndTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.hangupGracePeriod)
+            guard !Task.isCancelled, let self, !didEndCall else { return }
+            didEndCall = true
+            actionsSubject.send(.callEnded)
         }
     }
 }
