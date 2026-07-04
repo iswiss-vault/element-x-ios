@@ -13,14 +13,27 @@ struct FileRoomTimelineView: View {
     @Environment(\.timelineContext) private var context
     let timelineItem: FileRoomTimelineItem
 
+    // Vault: view-once (ephemeral) document — the caption carries the invisible sentinel.
+    @State private var viewOnceOpened = false
+
     // Vault: a sealed document is recognised by its mime type or .vault extension.
     private var isSealed: Bool {
         SealedDocument.isSealed(mimeType: timelineItem.content.contentType?.preferredMIMEType,
                                 fileExtension: (timelineItem.content.filename as NSString).pathExtension)
     }
 
+    private var viewOnceKey: String? {
+        timelineItem.id.eventID
+    }
+
+    private var isViewOnce: Bool {
+        viewOnceKey != nil && ViewOnceMarker.isMarked(timelineItem.content.caption)
+    }
+
     var body: some View {
-        if isSealed {
+        if isViewOnce {
+            viewOnceBody
+        } else if isSealed {
             SealedDocumentRoomTimelineView(timelineItem: timelineItem)
         } else {
             standardBody
@@ -38,6 +51,42 @@ struct FileRoomTimelineView: View {
                 context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
             }
             .accessibilityLabel(L10n.commonFile)
+        }
+    }
+
+    // MARK: - View once
+
+    private var viewOnceBody: some View {
+        TimelineStyler(timelineItem: timelineItem) {
+            VStack(alignment: .leading, spacing: 4) {
+                Button {
+                    guard !viewOnceOpened, let key = viewOnceKey else { return }
+                    ViewOnceStore.shared.markAsOpened(key)
+                    context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
+                } label: {
+                    HStack(spacing: 8) {
+                        CompoundIcon(\.visibilityOff, size: .medium, relativeTo: .compound.bodyLG)
+                        Text(viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed") : L10n.tr("Localizable", "timeline_view_once_open"))
+                            .font(.compound.bodyMD)
+                    }
+                    .foregroundStyle(.compound.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+                }
+                .buttonStyle(.plain)
+                .disabled(viewOnceOpened)
+                .accessibilityLabel(L10n.tr("Localizable", "timeline_view_once_placeholder"))
+
+                if let caption = ViewOnceMarker.strip(timelineItem.content.caption) {
+                    FormattedBodyText(text: caption,
+                                      trailingReservedSize: timelineItem.trailingReservedSize,
+                                      boostFontSize: timelineItem.shouldBoost)
+                }
+            }
+        }
+        .onAppear { viewOnceOpened = viewOnceKey.map { ViewOnceStore.shared.isOpened($0) } ?? false }
+        .onReceive(ViewOnceStore.shared.openedEventIDs) { openedIDs in
+            viewOnceOpened = viewOnceKey.map { openedIDs.contains($0) } ?? false
         }
     }
 }

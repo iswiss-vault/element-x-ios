@@ -165,12 +165,14 @@ class MediaEventsTimelineScreenViewModel: MediaEventsTimelineScreenViewModelType
         state.bindings.mediaPreviewSheetViewModel = sheetModel
     }
     
-    /// Vault: whether a gallery candidate is a view-once photo/video (its caption carries the sentinel).
+    /// Vault: whether a gallery candidate is view-once media (its caption carries the sentinel).
     private static func isViewOnce(_ itemViewState: RoomTimelineItemViewState) -> Bool {
         switch itemViewState.type {
         case .image(let item):
             return ViewOnceMarker.isMarked(item.content.caption)
         case .video(let item):
+            return ViewOnceMarker.isMarked(item.content.caption)
+        case .file(let item):
             return ViewOnceMarker.isMarked(item.content.caption)
         default:
             return false

@@ -307,6 +307,9 @@ struct VaultStoryViewer: View {
     @State private var videoPlayer: AVPlayer?
     /// Keeps the SDK's temporary decrypted file alive while the video plays.
     @State private var videoHandle: MediaFileHandleProxy?
+    /// A page whose media failed to load still auto-advances on the fixed window, so a single
+    /// broken page never freezes the whole sequence.
+    @State private var loadFailed = false
     @State private var replyText = ""
     @State private var dragOffset: CGFloat = 0
     @State private var burstEmoji: String?
@@ -328,6 +331,14 @@ struct VaultStoryViewer: View {
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if loadFailed {
+                VStack(spacing: 8) {
+                    Image(systemName: "photo.badge.exclamationmark")
+                        .font(.system(size: 34))
+                    Text("Contenuto non disponibile")
+                        .font(.compound.bodyMD)
+                }
+                .foregroundStyle(.white.opacity(0.7))
             } else {
                 ProgressView().tint(.white)
             }
@@ -647,16 +658,23 @@ struct VaultStoryViewer: View {
             videoPlayer?.pause()
             return
         }
-        if page?.isVideo == true {
-            // Video pages advance with real playback time instead of the fixed 6s window.
-            guard let videoPlayer, let item = videoPlayer.currentItem, item.duration.seconds.isFinite else { return }
+        // A media that failed to load (or a video whose duration never becomes known) advances on
+        // the fixed window like a photo, so the viewer can never get stuck on a dead page.
+        if page?.isVideo == true, !loadFailed,
+           let videoPlayer, let item = videoPlayer.currentItem, item.duration.seconds.isFinite {
             if videoPlayer.rate == 0, item.status == .readyToPlay, progress < 1 {
                 videoPlayer.play()
             }
-            progress = min(1, videoPlayer.currentTime().seconds / max(0.1, item.duration.seconds))
+            let elapsed = videoPlayer.currentTime().seconds
+            if elapsed.isFinite {
+                progress = min(1, elapsed / max(0.1, item.duration.seconds))
+            }
             if progress >= 0.999 { goNext() }
         } else {
-            guard image != nil else { return }
+            // Photo pages (and any page whose media load failed) advance on the fixed window.
+            // A video still legitimately loading has image == nil and loadFailed == false, so it
+            // waits here rather than skipping.
+            guard image != nil || loadFailed else { return }
             progress += 0.05 / 6.0
             if progress >= 1 { goNext() }
         }
@@ -690,6 +708,7 @@ struct VaultStoryViewer: View {
     private func loadCurrentPage() async {
         guard let page else { return }
         image = nil
+        loadFailed = false
         videoPlayer?.pause()
         videoPlayer = nil
         videoHandle = nil
@@ -703,9 +722,14 @@ struct VaultStoryViewer: View {
                 let player = AVPlayer(url: url)
                 videoPlayer = player
                 player.play()
+            } else {
+                // Download/decrypt failed — don't strand the viewer on this page.
+                loadFailed = true
             }
         } else if case let .success(loaded) = await context.mediaProvider?.loadImageFromSource(page.source, size: nil) ?? .failure(.failedRetrievingImage) {
             image = loaded
+        } else {
+            loadFailed = true
         }
     }
 
