@@ -1695,6 +1695,9 @@
 "timeline_view_once_placeholder" = "Foto evanescente";
 "timeline_view_once_open" = "Tocca per vedere una volta";
 "timeline_view_once_viewed" = "Foto evanescente già vista";
+"screen_media_upload_view_once_video" = "Video evanescente";
+"timeline_view_once_placeholder_video" = "Video evanescente";
+"timeline_view_once_viewed_video" = "Video evanescente già visto";
 
 "sealed_document" = "Documento sigillato";
 "sealed_document_description" = "Scegli un codice per sigillare il file. Condividi il codice col destinatario separatamente — gli servirà per aprire il documento.";

@@ -1699,6 +1699,9 @@
 "timeline_view_once_placeholder" = "View-once photo";
 "timeline_view_once_open" = "Tap to view once";
 "timeline_view_once_viewed" = "View-once photo already viewed";
+"screen_media_upload_view_once_video" = "Vanishing video";
+"timeline_view_once_placeholder_video" = "View-once video";
+"timeline_view_once_viewed_video" = "View-once video already viewed";
 
 "sealed_document" = "Sealed document";
 "sealed_document_description" = "Choose a code to seal this file. Share the code with the recipient separately — they'll need it to open the document.";

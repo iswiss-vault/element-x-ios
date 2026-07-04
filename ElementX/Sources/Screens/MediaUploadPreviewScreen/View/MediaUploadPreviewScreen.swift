@@ -128,10 +128,17 @@ struct MediaUploadPreviewScreen: View {
     // Vault: toggle to send the media as a view-once (ephemeral) attachment.
     private var viewOnceToggle: some View {
         Toggle(isOn: $context.isViewOnce) {
-            Label(L10n.tr("Localizable", "screen_media_upload_view_once"), icon: \.visibilityOff)
+            Label(L10n.tr("Localizable", currentMediaIsVideo ? "screen_media_upload_view_once_video" : "screen_media_upload_view_once"),
+                  icon: \.visibilityOff)
                 .font(.compound.bodyMD)
         }
         .toggleStyle(.compound)
+    }
+
+    private var currentMediaIsVideo: Bool {
+        guard context.viewState.mediaURLs.indices.contains(currentIndex) else { return false }
+        let fileExtension = context.viewState.mediaURLs[currentIndex].pathExtension
+        return UTType(filenameExtension: fileExtension)?.conforms(to: .movie) == true
     }
 
     // Vault: toggle to seal the file with a passphrase before sending. Turning it on prompts for the

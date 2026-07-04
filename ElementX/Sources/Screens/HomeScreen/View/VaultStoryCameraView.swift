@@ -72,14 +72,6 @@ struct VaultStoryCameraView: View {
                     .background(Circle().fill(.black.opacity(0.35)))
             }
             Spacer()
-            Button { camera.flipCamera() } label: {
-                Image(systemName: "arrow.triangle.2.circlepath.camera")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(.black.opacity(0.35)))
-            }
-            .disabled(camera.isRecording)
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -98,28 +90,38 @@ struct VaultStoryCameraView: View {
     }
 
     private var bottomBar: some View {
-        ZStack {
-            HStack {
-                Button { onPickFromGallery() } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: "photo.on.rectangle")
-                            .font(.system(size: 20))
-                        Text("Galleria")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(.white)
-                    .frame(width: 64, height: 52)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.4)))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.25), lineWidth: 1))
-                }
-                .disabled(camera.isRecording)
-                Spacer()
-            }
-            .padding(.horizontal, 20)
-
+        // WhatsApp-style balanced row: gallery left, shutter centre, lens flip right.
+        // Top alignment + 13pt side padding lines the 52pt circles up with the 78pt shutter.
+        HStack(alignment: .top) {
+            sideButton(icon: "photo.on.rectangle.angled", label: "Galleria") { onPickFromGallery() }
+                .padding(.top, 13)
+            Spacer()
             shutterButton
+            Spacer()
+            sideButton(icon: "arrow.triangle.2.circlepath", label: "Ruota") { camera.flipCamera() }
+                .padding(.top, 13)
         }
-        .padding(.bottom, 30)
+        .padding(.horizontal, 32)
+        .padding(.bottom, 26)
+    }
+
+    private func sideButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1))
+                Text(label)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.5), radius: 2)
+            }
+        }
+        .disabled(camera.isRecording)
+        .opacity(camera.isRecording ? 0 : 1)
     }
 
     private var shutterButton: some View {

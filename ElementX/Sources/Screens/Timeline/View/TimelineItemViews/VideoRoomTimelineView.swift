@@ -92,7 +92,7 @@ struct VideoRoomTimelineView: View {
         } label: {
             VStack(spacing: 8) {
                 CompoundIcon(\.visibilityOff, size: .medium, relativeTo: .compound.bodyLG)
-                Text(viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed") : L10n.tr("Localizable", "timeline_view_once_open"))
+                Text(viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed_video") : L10n.tr("Localizable", "timeline_view_once_open"))
                     .font(.compound.bodySM)
                     .multilineTextAlignment(.center)
             }
@@ -104,7 +104,7 @@ struct VideoRoomTimelineView: View {
         }
         .buttonStyle(.plain)
         .disabled(viewOnceOpened)
-        .accessibilityLabel(L10n.tr("Localizable", "timeline_view_once_placeholder"))
+        .accessibilityLabel(L10n.tr("Localizable", "timeline_view_once_placeholder_video"))
     }
 
     @ViewBuilder
