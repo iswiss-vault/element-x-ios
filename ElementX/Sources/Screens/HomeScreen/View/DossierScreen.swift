@@ -18,6 +18,8 @@ import UniformTypeIdentifiers
 /// user set the main / decoy codes and generate a recovery key.
 struct DossierScreen: View {
     let mode: DossierMode
+    /// The current Matrix user id — the salt for the portable, code-derived master key.
+    let userID: String
     let onClose: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -90,8 +92,13 @@ struct DossierScreen: View {
                presenting: codeAlert) { alert in
             SecureField("Codice segreto (vuoto per rimuovere)", text: $codeText)
             Button("Salva") {
-                service.setCode(alert == .real ? .real : .decoy, code: codeText.isEmpty ? nil : codeText)
-                toast = codeText.isEmpty ? "Codice rimosso" : "Codice impostato"
+                let entered = codeText
+                service.setCode(alert == .real ? .real : .decoy, code: entered.isEmpty ? nil : entered)
+                // Mint/re-wrap the portable master key so the real vault opens with this code on any device.
+                if alert == .real, !entered.isEmpty {
+                    service.setCodeKey(code: entered, userID: userID)
+                }
+                toast = entered.isEmpty ? "Codice rimosso" : "Codice impostato"
                 codeText = ""
             }
             Button("Annulla", role: .cancel) { codeText = "" }
@@ -229,7 +236,12 @@ struct DossierScreen: View {
                     Divider()
                     Button("Imposta codice principale") { codeText = ""; codeAlert = .real }
                     Button("Imposta codice esca") { codeText = ""; codeAlert = .decoy }
-                    Button("Chiave di recupero") { recoveryKey = service.generateRecoveryKey() }
+                    Button("Chiave di recupero") {
+                        let key = service.generateRecoveryKey()
+                        // Wrap the master key with the recovery-derived key too, so it opens the vault on a new device.
+                        service.setRecoveryKeyWrap(key, userID: userID)
+                        recoveryKey = key
+                    }
                 }
             } label: {
                 CompoundIcon(\.plus)

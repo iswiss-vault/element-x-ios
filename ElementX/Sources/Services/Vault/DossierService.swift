@@ -6,6 +6,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import CommonCrypto
 import CryptoKit
 import Foundation
 import KeychainAccess
@@ -105,34 +106,157 @@ final class DossierService {
         return url
     }
 
-    private func symmetricKey(_ mode: DossierMode) -> SymmetricKey {
-        let keychainKey = mode == .real ? Key.realFileKey : Key.decoyFileKey
-        if let data = try? keychain.getData(keychainKey) {
+    /// The REAL vault uses the portable, code-derived master key held in memory (so it can be
+    /// restored on another device); the decoy stays on a device-local Keychain key. Returns nil for
+    /// the real vault when it is locked — callers then fail rather than write undecryptable files.
+    private func symmetricKey(_ mode: DossierMode) -> SymmetricKey? {
+        if mode == .real {
+            return realMasterKey
+        }
+        if let data = try? keychain.getData(Key.decoyFileKey) {
             return SymmetricKey(data: data)
         }
         let key = SymmetricKey(size: .bits256)
-        let data = key.withUnsafeBytes { Data($0) }
-        try? keychain.set(data, key: keychainKey)
+        try? keychain.set(key.withUnsafeBytes { Data($0) }, key: Key.decoyFileKey)
         return key
     }
 
+    // MARK: - Cross-device master key (envelope encryption)
+
+    /// In-memory master key for the unlocked real vault. Never persisted; wiped by ``lock()``.
+    private var realMasterKey: SymmetricKey?
+
+    var isRealUnlocked: Bool { realMasterKey != nil }
+
+    func lock() { realMasterKey = nil }
+
+    private static let pbkdf2Iterations: UInt32 = 210_000
+
+    /// Derives a 256-bit key-encryption key from the code (or recovery key) for this user. The salt
+    /// is deterministic — SHA-256 of the user id — so the same code reproduces the KEK on any device.
+    private func deriveKEK(code: String, userID: String) -> SymmetricKey {
+        let password = Array(code.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
+        let salt = Array(SHA256.hash(data: Data(("iswiss-vault-dossier-kdf-v1:" + userID).utf8)))
+        var derived = [UInt8](repeating: 0, count: 32)
+        _ = salt.withUnsafeBufferPointer { saltPtr in
+            derived.withUnsafeMutableBufferPointer { outPtr in
+                CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2),
+                                     password, password.count,
+                                     saltPtr.baseAddress, saltPtr.count,
+                                     CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                                     Self.pbkdf2Iterations,
+                                     outPtr.baseAddress, outPtr.count)
+            }
+        }
+        return SymmetricKey(data: Data(derived))
+    }
+
+    private func kekFromRecovery(_ recoveryKey: String, userID: String) -> SymmetricKey {
+        deriveKEK(code: normalize(recoveryKey), userID: userID)
+    }
+
+    private func keybundleURL() -> URL {
+        directory(.real).appending(component: "keybundle.json")
+    }
+
+    private func readKeybundle() -> [String: String] {
+        guard let data = try? Data(contentsOf: keybundleURL()),
+              let dict = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return dict
+    }
+
+    private func writeKeybundle(_ dict: [String: String]) {
+        if let data = try? JSONEncoder().encode(dict) {
+            try? data.write(to: keybundleURL())
+        }
+    }
+
+    /// Raw key-bundle bytes for syncing to the room (nil if none yet).
+    func exportKeybundle() -> Data? { try? Data(contentsOf: keybundleURL()) }
+
+    /// Installs a key bundle pulled from the sync room (new-phone restore).
+    func importKeybundle(_ data: Data) {
+        _ = directory(.real) // ensure the folder exists
+        try? data.write(to: keybundleURL())
+    }
+
+    /// Sets or changes the real code: mints a master key on first use, else re-wraps the unlocked one
+    /// (files are never re-encrypted). Leaves the master key unlocked. Returns false if changing the
+    /// code while locked.
+    @discardableResult
+    func setCodeKey(code: String, userID: String) -> Bool {
+        var bundle = readKeybundle()
+        let master: SymmetricKey
+        if bundle[Key.wrapByCode] == nil {
+            master = SymmetricKey(size: .bits256)
+        } else if let unlocked = realMasterKey {
+            master = unlocked
+        } else {
+            return false
+        }
+        guard let wrap = try? AES.GCM.seal(master.rawData, using: deriveKEK(code: code, userID: userID)).combined else { return false }
+        bundle[Key.wrapByCode] = wrap.base64EncodedString()
+        writeKeybundle(bundle)
+        realMasterKey = master
+        return true
+    }
+
+    /// Wraps the (unlocked) master key with the recovery-derived KEK too.
+    @discardableResult
+    func setRecoveryKeyWrap(_ recoveryKey: String, userID: String) -> Bool {
+        guard let master = realMasterKey,
+              let wrap = try? AES.GCM.seal(master.rawData, using: kekFromRecovery(recoveryKey, userID: userID)).combined else { return false }
+        var bundle = readKeybundle()
+        bundle[Key.wrapByRecovery] = wrap.base64EncodedString()
+        writeKeybundle(bundle)
+        return true
+    }
+
+    /// Unlocks the master key from the typed code or the recovery key; returns true on success.
+    @discardableResult
+    func unlock(code: String, userID: String) -> Bool {
+        let bundle = readKeybundle()
+        if let master = unwrap(bundle[Key.wrapByCode], using: deriveKEK(code: code, userID: userID)) {
+            realMasterKey = master
+            return true
+        }
+        if let master = unwrap(bundle[Key.wrapByRecovery], using: kekFromRecovery(code, userID: userID)) {
+            realMasterKey = master
+            return true
+        }
+        return false
+    }
+
+    private func unwrap(_ base64: String?, using kek: SymmetricKey) -> SymmetricKey? {
+        guard let base64, let combined = Data(base64Encoded: base64),
+              let box = try? AES.GCM.SealedBox(combined: combined),
+              let raw = try? AES.GCM.open(box, using: kek) else { return nil }
+        return SymmetricKey(data: raw)
+    }
+
     func list(_ mode: DossierMode) -> [DossierEntry] {
+        // The index is encrypted like the files (so syncing it to the room only ever exposes
+        // ciphertext, and the file names stay private).
         let indexURL = directory(mode).appending(component: "index.json")
-        guard let data = try? Data(contentsOf: indexURL),
+        guard let key = symmetricKey(mode),
+              let sealed = try? Data(contentsOf: indexURL),
+              let box = try? AES.GCM.SealedBox(combined: sealed),
+              let data = try? AES.GCM.open(box, using: key),
               let entries = try? JSONDecoder().decode([DossierEntry].self, from: data) else { return [] }
         return entries.sorted { $0.addedAt > $1.addedAt }
     }
 
     private func writeIndex(_ entries: [DossierEntry], mode: DossierMode) {
         let indexURL = directory(mode).appending(component: "index.json")
-        if let data = try? JSONEncoder().encode(entries) {
-            try? data.write(to: indexURL)
-        }
+        guard let key = symmetricKey(mode),
+              let data = try? JSONEncoder().encode(entries),
+              let sealed = try? AES.GCM.seal(data, using: key).combined else { return }
+        try? sealed.write(to: indexURL)
     }
 
     @discardableResult
     func add(_ mode: DossierMode, displayName: String, mimeType: String, content: Data) -> DossierEntry? {
-        guard let sealed = try? AES.GCM.seal(content, using: symmetricKey(mode)).combined else { return nil }
+        guard let key = symmetricKey(mode), let sealed = try? AES.GCM.seal(content, using: key).combined else { return nil }
         let id = UUID().uuidString
         do {
             try sealed.write(to: directory(mode).appending(component: "\(id).vault"))
@@ -147,7 +271,7 @@ final class DossierService {
 
     /// Updates an existing entry's name and content in place (used to edit encrypted notes).
     func update(_ mode: DossierMode, id: String, displayName: String, content: Data) {
-        guard let sealed = try? AES.GCM.seal(content, using: symmetricKey(mode)).combined else { return }
+        guard let key = symmetricKey(mode), let sealed = try? AES.GCM.seal(content, using: key).combined else { return }
         try? sealed.write(to: directory(mode).appending(component: "\(id).vault"))
         let updated = list(mode).map { entry -> DossierEntry in
             guard entry.id == id else { return entry }
@@ -166,11 +290,28 @@ final class DossierService {
     }
 
     func decrypt(_ mode: DossierMode, id: String) -> Data? {
-        guard let sealed = try? Data(contentsOf: directory(mode).appending(component: "\(id).vault")),
+        guard let key = symmetricKey(mode),
+              let sealed = try? Data(contentsOf: directory(mode).appending(component: "\(id).vault")),
               let box = try? AES.GCM.SealedBox(combined: sealed),
-              let plain = try? AES.GCM.open(box, using: symmetricKey(mode)) else { return nil }
+              let plain = try? AES.GCM.open(box, using: key) else { return nil }
         return plain
     }
+
+    // MARK: - Raw ciphertext access (for Matrix sync — no master key needed)
+
+    /// Ids of every stored real-vault blob, from disk (so sync can run while locked).
+    func entryIDs() -> [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory(.real).path)) ?? []
+        return files.filter { $0.hasSuffix(".vault") }.map { String($0.dropLast(".vault".count)) }
+    }
+
+    func encryptedBlob(id: String) -> Data? { try? Data(contentsOf: directory(.real).appending(component: "\(id).vault")) }
+
+    func writeEncryptedBlob(id: String, data: Data) { try? data.write(to: directory(.real).appending(component: "\(id).vault")) }
+
+    func exportEncryptedIndex() -> Data? { try? Data(contentsOf: directory(.real).appending(component: "index.json")) }
+
+    func importEncryptedIndex(_ data: Data) { try? data.write(to: directory(.real).appending(component: "index.json")) }
 
     func delete(_ mode: DossierMode, id: String) {
         try? FileManager.default.removeItem(at: directory(mode).appending(component: "\(id).vault"))
@@ -183,5 +324,11 @@ final class DossierService {
         static let recoveryHash = "recovery_hash"
         static let realFileKey = "real_file_key"
         static let decoyFileKey = "decoy_file_key"
+        static let wrapByCode = "wrapByCode"
+        static let wrapByRecovery = "wrapByRecovery"
     }
+}
+
+private extension SymmetricKey {
+    var rawData: Data { withUnsafeBytes { Data($0) } }
 }

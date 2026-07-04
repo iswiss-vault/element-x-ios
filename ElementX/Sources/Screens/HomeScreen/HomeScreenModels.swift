@@ -59,6 +59,8 @@ enum HomeScreenViewAction {
     case vaultReactToStory(roomID: String, eventID: String, emoji: String)
     case vaultReplyToStory(roomID: String, text: String)
     case vaultOpenDM(userID: String)
+    /// Vault: the dossier was closed — mirror the real vault to its sync room and lock it.
+    case vaultDossierClosed(mode: DossierMode)
     case vaultToggleHighlight(roomID: String, eventID: String)
 }
 

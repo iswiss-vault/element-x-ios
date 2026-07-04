@@ -180,8 +180,24 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                         MXLog.info("Vault dossier code recognised, opening \(mode.rawValue) vault")
                         self.lastHandledDossierQuery = searchQuery
                         self.state.bindings.isSearchFieldFocused = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            self.state.bindings.dossierMode = mode
+                        if mode == .real {
+                            // Derive the portable master key from the typed code; if there's no local
+                            // key bundle (a new phone), restore it from the hidden Matrix room first.
+                            let userID = self.userSession.clientProxy.userID
+                            Task {
+                                if !DossierService.shared.unlock(code: searchQuery, userID: userID) {
+                                    let sync = DossierSyncService(clientProxy: self.userSession.clientProxy,
+                                                                  mediaProvider: self.userSession.mediaProvider)
+                                    if await sync.pull() {
+                                        _ = DossierService.shared.unlock(code: searchQuery, userID: userID)
+                                    }
+                                }
+                                self.state.bindings.dossierMode = mode
+                            }
+                        } else {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                self.state.bindings.dossierMode = mode
+                            }
                         }
                         return
                     }
@@ -238,6 +254,14 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
             Task {
                 await self.vaultStoriesService.toggleHighlight(roomID: roomID, eventID: eventID)
                 self.refreshVaultStories()
+            }
+        case .vaultDossierClosed(let mode):
+            guard mode == .real else { break }
+            Task {
+                let sync = DossierSyncService(clientProxy: userSession.clientProxy,
+                                              mediaProvider: userSession.mediaProvider)
+                await sync.push()
+                DossierService.shared.lock()
             }
         case .vaultOpenDM(let userID):
             Task {
