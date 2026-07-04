@@ -102,7 +102,14 @@ struct MapLibreMapView: UIViewRepresentable {
         mapView.addAnnotations(options.annotations)
         mapView.zoomLevel = options.annotations.isEmpty ? options.initialZoomLevel : options.zoomLevel
         mapView.centerCoordinate = options.mapCenter
+        // Vault: a moderate pitch so the 3D building extrusions show in perspective.
+        let camera = mapView.camera
+        camera.pitch = MapLibreMapView.defaultPitch
+        mapView.setCamera(camera, animated: false)
     }
+
+    /// Camera pitch used to reveal the 3D buildings. The user can flatten it by tilting back.
+    static let defaultPitch: CGFloat = 45
     
     private func updateAnnotations(in mapView: MLNMapView) {
         let existingByID = Dictionary(uniqueKeysWithValues:
@@ -148,8 +155,9 @@ struct MapLibreMapView: UIViewRepresentable {
         mapView.attributionButtonPosition = .topLeft
         mapView.attributionButtonMargins = .init(x: mapView.logoView.frame.maxX + 8, y: mapView.logoView.center.y / 2)
         mapView.tintColor = .compound.iconAccentPrimary
-        mapView.allowsRotating = false
-        mapView.allowsTilting = false
+        // Vault: allow tilting and rotating so the user can look at the 3D buildings from an angle.
+        mapView.allowsRotating = true
+        mapView.allowsTilting = true
         return mapView
     }
     
@@ -260,6 +268,27 @@ extension MapLibreMapView {
                 mapLibreView.error = .failedLoadingMap
             }
         }
+
+        /// Vault: extrude the OpenMapTiles `building` layer into 3D once the style has loaded.
+        /// Reuses the style's own vector source (no extra key/URL handling); a no-op if the style
+        /// has no such source.
+        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+            guard style.layer(withIdentifier: Self.buildings3DLayerID) == nil else { return }
+            let vectorSource = style.source(withIdentifier: "openmaptiles") as? MLNVectorTileSource
+                ?? style.sources.compactMap { $0 as? MLNVectorTileSource }.first
+            guard let source = vectorSource else { return }
+
+            let layer = MLNFillExtrusionStyleLayer(identifier: Self.buildings3DLayerID, source: source)
+            layer.sourceLayerIdentifier = "building"
+            layer.minimumZoomLevel = 14
+            layer.fillExtrusionColor = NSExpression(forConstantValue: UIColor(red: 0.74, green: 0.72, blue: 0.70, alpha: 1))
+            layer.fillExtrusionHeight = NSExpression(forKeyPath: "render_height")
+            layer.fillExtrusionBase = NSExpression(forKeyPath: "render_min_height")
+            layer.fillExtrusionOpacity = NSExpression(forConstantValue: 0.6)
+            style.addLayer(layer)
+        }
+
+        private static let buildings3DLayerID = "vault-buildings-3d"
         
         func mapView(_ mapView: MLNMapView, didUpdate userLocation: MLNUserLocation?) {
             guard let userLocation else { return }
