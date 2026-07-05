@@ -23,32 +23,39 @@ struct VaultWatermark: View {
     private var text: String {
         let local = userID.split(separator: ":").first.map(String.init) ?? userID
         let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.dateFormat = "dd-MM-yyyy"
         return "\(local) · \(formatter.string(from: Date()))"
     }
 
     private var ink: Color {
+        // Dense tiling overlaps a lot, so keep each glyph very faint — a background texture, not
+        // text that competes with the messages.
         let dark = onDark ?? (colorScheme == .dark)
         return dark
-            ? Color(red: 0.94, green: 0.91, blue: 0.87).opacity(0.09) // ivory on dark
-            : Color(red: 0.42, green: 0.12, blue: 0.16).opacity(0.08) // bordeaux on light
+            ? Color(red: 0.94, green: 0.91, blue: 0.87).opacity(0.05) // ivory on dark
+            : Color(red: 0.42, green: 0.12, blue: 0.16).opacity(0.05) // bordeaux on light
     }
 
     var body: some View {
         Canvas { context, size in
             context.translateBy(x: size.width / 2, y: size.height / 2)
             context.rotate(by: .degrees(-30))
-            let resolved = context.resolve(Text(text).font(.system(size: 13, weight: .semibold)).foregroundColor(ink))
-            let stepX: CGFloat = 220
-            let stepY: CGFloat = 130
+            // Small type so the (long) id string tiles into a fine, dense wallpaper without overlap.
+            let resolved = context.resolve(Text(text).font(.system(size: 8, weight: .semibold)).foregroundColor(ink))
+            // Dense WhatsApp-wallpaper-style tiling with staggered alternate rows.
+            let stepX: CGFloat = 120
+            let stepY: CGFloat = 32
+            var row = 0
             var y = -size.height
             while y < size.height {
-                var x = -size.width
+                let rowOffset = row.isMultiple(of: 2) ? 0 : stepX / 2
+                var x = -size.width + rowOffset
                 while x < size.width {
                     context.draw(resolved, at: CGPoint(x: x, y: y), anchor: .center)
                     x += stepX
                 }
                 y += stepY
+                row += 1
             }
         }
         .allowsHitTesting(false)
