@@ -102,10 +102,8 @@ struct MapLibreMapView: UIViewRepresentable {
         mapView.addAnnotations(options.annotations)
         mapView.zoomLevel = options.annotations.isEmpty ? options.initialZoomLevel : options.zoomLevel
         mapView.centerCoordinate = options.mapCenter
-        // Vault: a moderate pitch so the 3D building extrusions show in perspective.
-        let camera = mapView.camera
-        camera.pitch = MapLibreMapView.defaultPitch
-        mapView.setCamera(camera, animated: false)
+        // The pitch is applied once the style has loaded (in the delegate) — setting it here, before
+        // the view has a real frame, silently gets dropped.
     }
 
     /// Camera pitch used to reveal the 3D buildings. The user can flatten it by tilting back.
@@ -269,14 +267,24 @@ extension MapLibreMapView {
             }
         }
 
-        /// Vault: extrude the OpenMapTiles `building` layer into 3D once the style has loaded.
-        /// Reuses the style's own vector source (no extra key/URL handling); a no-op if the style
-        /// has no such source.
+        /// Vault: once the style has loaded, tilt the camera so the 3D buildings show in perspective,
+        /// and (only if the style has no extrusion layer of its own, e.g. basic-v2) add one that
+        /// extrudes the vector `building` layer. streets-v2 already ships a "Building 3D" layer, so
+        /// there we just apply the pitch.
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
-            guard style.layer(withIdentifier: Self.buildings3DLayerID) == nil else { return }
-            let vectorSource = style.source(withIdentifier: "openmaptiles") as? MLNVectorTileSource
-                ?? style.sources.compactMap { $0 as? MLNVectorTileSource }.first
-            guard let source = vectorSource else { return }
+            // Apply the initial pitch here (the map now has a real frame; doing it earlier is dropped).
+            if !hasAppliedInitialPitch {
+                hasAppliedInitialPitch = true
+                let camera = mapView.camera
+                camera.pitch = MapLibreMapView.defaultPitch
+                mapView.setCamera(camera, animated: false)
+            }
+
+            guard style.layer(withIdentifier: Self.buildings3DLayerID) == nil,
+                  !style.layers.contains(where: { $0 is MLNFillExtrusionStyleLayer }),
+                  let source = style.sources.compactMap({ $0 as? MLNVectorTileSource }).first else {
+                return
+            }
 
             let layer = MLNFillExtrusionStyleLayer(identifier: Self.buildings3DLayerID, source: source)
             layer.sourceLayerIdentifier = "building"
@@ -288,6 +296,7 @@ extension MapLibreMapView {
             style.addLayer(layer)
         }
 
+        private var hasAppliedInitialPitch = false
         private static let buildings3DLayerID = "vault-buildings-3d"
         
         func mapView(_ mapView: MLNMapView, didUpdate userLocation: MLNUserLocation?) {
