@@ -54,6 +54,9 @@ enum TimelineMediaPreviewDriverAction {
 struct TimelineMediaPreviewViewState: BindableState {
     /// The data source for all of the preview-able items.
     var dataSource: TimelineMediaPreviewDataSource
+
+    /// iSwiss Vault — the viewer's own id, painted as a diagonal watermark over the media.
+    var ownUserID = ""
     
     /// The media item that is currently being previewed.
     var currentItem: TimelineMediaPreviewItem {

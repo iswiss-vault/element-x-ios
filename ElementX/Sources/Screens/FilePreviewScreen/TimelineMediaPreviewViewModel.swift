@@ -43,7 +43,8 @@ class TimelineMediaPreviewViewModel: TimelineMediaPreviewViewModelType {
         
         super.init(initialViewState: TimelineMediaPreviewViewState(dataSource: .init(itemViewStates: timelineState.itemViewStates,
                                                                                      initialItem: initialItem,
-                                                                                     paginationState: timelineState.paginationState)),
+                                                                                     paginationState: timelineState.paginationState),
+                                                                   ownUserID: timelineViewModel.context.viewState.ownUserID),
                    mediaProvider: mediaProvider)
         
         rebuildCurrentItemActions()

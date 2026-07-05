@@ -19,6 +19,8 @@ class TimelineMediaPreviewController: QLPreviewController {
     private let captionHostingController: UIHostingController<CaptionView>
     private let downloadIndicatorHostingController: UIHostingController<DownloadIndicatorView>
     private var detailsHostingController: UIHostingController<TimelineMediaPreviewDetailsView>?
+    // iSwiss Vault — diagonal watermark of the viewer's id over the media, to trace screenshots.
+    private let watermarkHostingController: UIHostingController<VaultWatermark>
     
     private var barButtonTimer: Timer?
     
@@ -64,9 +66,23 @@ class TimelineMediaPreviewController: QLPreviewController {
         downloadIndicatorHostingController = UIHostingController(rootView: DownloadIndicatorView(context: context))
         downloadIndicatorHostingController.view.backgroundColor = .clear
         downloadIndicatorHostingController.sizingOptions = .intrinsicContentSize
-        
+        // Media viewer is always dark, so force the light ink.
+        watermarkHostingController = UIHostingController(rootView: VaultWatermark(userID: context.viewState.ownUserID, onDark: true))
+        watermarkHostingController.view.backgroundColor = .clear
+        watermarkHostingController.view.isUserInteractionEnabled = false
+
         super.init(nibName: nil, bundle: nil)
-        
+
+        // Added first so the header/caption controls draw on top of the watermark.
+        view.addSubview(watermarkHostingController.view)
+        watermarkHostingController.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            watermarkHostingController.view.topAnchor.constraint(equalTo: view.topAnchor),
+            watermarkHostingController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            watermarkHostingController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            watermarkHostingController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+
         view.addSubview(captionView)
         // Constraints added later as the toolbar isn't available yet.
         

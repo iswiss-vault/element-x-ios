@@ -16,6 +16,9 @@ struct TimelineView: View {
     
     var body: some View {
         TimelineViewRepresentable()
+            // iSwiss Vault — faint diagonal watermark of the reader's id over the timeline (not the
+            // composer), to make screenshots traceable. Non-interactive.
+            .overlay { VaultWatermark(userID: timelineContext.viewState.ownUserID, onDark: nil) }
             .id(timelineContext.viewState.roomID)
             // It is tempting to inject these environment values last to avoid also injecting them into the sheets,
             // and that approach works great on iOS. But it doesn't work on macOS (as of 15.5) where the app goes 💥
