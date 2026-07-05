@@ -416,11 +416,12 @@ final nonisolated class AppSettings: @unchecked Sendable {
     
     /// The locally-bundled MapTiler configuration.
     // Vault: standard MapTiler styles (matches Android). Element's custom style UUIDs belong to Element's
-    // MapTiler account and 404 with our own key, so use the public basic-v2 styles instead.
+    // MapTiler account and 404 with our own key, so use the public streets-v2 styles (richer city look,
+    // 3D building data) instead.
     static let bundledMapTilerConfiguration = MapTilerSettings.Configuration(baseURL: "https://api.maptiler.com/maps",
                                                                              apiKey: Secrets.mapLibreAPIKey,
-                                                                             lightStyleID: "basic-v2",
-                                                                             darkStyleID: "basic-v2-dark")
+                                                                             lightStyleID: "streets-v2",
+                                                                             darkStyleID: "streets-v2-dark")
     
     /// The resolved map tile settings. Defaults to ``MapTilerSettings.configuration(_:)`` with the
     /// bundled configuration and is remotely overridden with ``MapTilerSettings.url(_:)`` when
