@@ -34,8 +34,8 @@ struct VaultWatermark: View {
         // needs a higher opacity to stay legible.
         let dark = onDark ?? (colorScheme == .dark)
         return dark
-            ? Color(red: 0.94, green: 0.91, blue: 0.87).opacity(0.05) // ivory on dark
-            : Color(red: 0.42, green: 0.12, blue: 0.16).opacity(0.11) // bordeaux on light
+            ? Color(red: 0.94, green: 0.91, blue: 0.87).opacity(0.027) // ivory on dark
+            : Color(red: 0.42, green: 0.12, blue: 0.16).opacity(0.06) // bordeaux on light
     }
 
     var body: some View {
