@@ -475,6 +475,11 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         }
     }
     
+    /// Vault: the hidden dossier sync room (see DossierSyncService) must never appear in the chat list.
+    private static func isDossierRoom(_ summary: RoomSummary) -> Bool {
+        summary.name == "Dossier" || summary.topic == "iswiss.dossier" || summary.canonicalAlias?.hasPrefix("#dossier_") == true
+    }
+
     private func updateRooms() {
         guard let roomSummaryProvider else {
             MXLog.error("Room summary provider unavailable")
@@ -485,8 +490,8 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         let seenInvites = appSettings.seenInvites
         
         for summary in roomSummaryProvider.roomListPublisher.value {
-            // Vault: stories rooms live in the stories strip, not in the chat list.
-            if VaultStoriesService.isStoriesRoom(summary) { continue }
+            // Vault: stories and dossier rooms are infrastructure and must never show in the chat list.
+            if VaultStoriesService.isStoriesRoom(summary) || Self.isDossierRoom(summary) { continue }
             let room = HomeScreenRoom(summary: summary,
                                       roomListActivityVisibility: appSettings.roomListActivityVisibility,
                                       seenInvites: seenInvites)
