@@ -143,6 +143,8 @@ class RoomDetailsScreenViewModel: RoomDetailsScreenViewModelType, RoomDetailsScr
             actionsSubject.send(.requestPollsHistoryPresentation)
         case .toggleFavourite(let isFavourite):
             Task { await toggleFavourite(isFavourite) }
+        case .setDisappearingMessages(let days):
+            Task { await setDisappearingMessages(days: days) }
         case .processTapRolesAndPermissions:
             actionsSubject.send(.requestRolesAndPermissionsPresentation)
         case .processTapCall(let isVoiceCall):
@@ -419,6 +421,20 @@ class RoomDetailsScreenViewModel: RoomDetailsScreenViewModelType, RoomDetailsScr
             state.bindings.isFavourite = !isFavourite
         } else {
             analyticsService.trackInteraction(name: .MobileRoomFavouriteToggle)
+        }
+    }
+
+    // Vault — set (or clear) m.room.retention on the room. The server enforces the expiry via its
+    // purge jobs; 0 days sends an empty policy = off.
+    private func setDisappearingMessages(days: Int) async {
+        let content = days <= 0 ? "{}" : "{\"max_lifetime\":\(days * 24 * 60 * 60 * 1000)}"
+        switch await roomProxy.sendStateEvent(eventType: "m.room.retention", stateKey: "", content: content) {
+        case .success:
+            state.disappearingMessagesDays = days
+            userIndicatorController.submitIndicator(UserIndicator(title: "Messaggi che spariscono aggiornati", icon: \.check))
+        case .failure(let error):
+            MXLog.error("Failed setting m.room.retention: \(error)")
+            userIndicatorController.submitIndicator(UserIndicator(title: "Impossibile aggiornare", icon: \.error))
         }
     }
     

@@ -61,6 +61,9 @@ struct RoomDetailsScreenViewState: BindableState {
     var canEditSecurityAndPrivacy = false
     var canKickUsers = false
     var canBanUsers = false
+    /// Vault — the disappearing-messages window last set this session (days; nil = unknown/off).
+    /// The SDK can't read the current m.room.retention, so this only reflects a change made here.
+    var disappearingMessagesDays: Int?
     var notificationSettingsState: RoomDetailsNotificationSettingsState = .loading
     var canJoinCall = false
     var pinnedEventsActionState = RoomDetailsScreenPinnedEventsActionState.loading
@@ -225,6 +228,8 @@ enum RoomDetailsScreenViewAction {
     case displayAvatar(URL)
     case processTapPolls
     case toggleFavourite(isFavourite: Bool)
+    /// Vault — set the room's disappearing-messages window (m.room.retention). 0 days = off.
+    case setDisappearingMessages(days: Int)
     case processTapRolesAndPermissions
     case processTapSecurityAndPrivacy
     case processTapCall(isVoiceCall: Bool)

@@ -209,10 +209,14 @@ nonisolated struct RoomStateEventStringBuilder {
             break
         case .spaceChild, .spaceParent: // Users shouldn't see the timeline of a Space.
             break
-        case .custom: // Won't provide actionable information to the user.
-            break
+        case .custom(let eventType):
+            // Vault — show our disappearing-messages change as a friendly system line for both people
+            // in the chat. The SDK doesn't surface the state content, so the duration isn't shown.
+            if eventType == "m.room.retention" {
+                return "I messaggi che spariscono sono stati aggiornati"
+            }
         }
-        
+
         MXLog.verbose("Filtering timeline item for state: \(state)")
         return nil
     }

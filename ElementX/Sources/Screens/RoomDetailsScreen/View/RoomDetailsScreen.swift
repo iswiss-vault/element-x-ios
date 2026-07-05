@@ -13,6 +13,7 @@ struct RoomDetailsScreen: View {
     @Bindable var context: RoomDetailsScreenViewModel.Context
     
     @State private var isTopicExpanded = false
+    @State private var showDisappearingConfirmation = false
     
     var body: some View {
         Form {
@@ -227,7 +228,32 @@ struct RoomDetailsScreen: View {
                             context.send(viewAction: .processTapSecurityAndPrivacy)
                         })
             }
+
+            // Vault — disappearing messages: shown in DMs (most useful, WhatsApp-style) and in rooms
+            // you can manage. Sends m.room.retention, enforced server-side by the purge jobs.
+            if context.viewState.isDirect || context.viewState.canEditRolesOrPermissions {
+                ListRow(label: .default(title: "Messaggi che spariscono", icon: \.time),
+                        details: context.viewState.disappearingMessagesDays.map { .title(Self.disappearingLabel(days: $0)) },
+                        kind: .button { showDisappearingConfirmation = true })
+                    .confirmationDialog("Messaggi che spariscono", isPresented: $showDisappearingConfirmation, titleVisibility: .visible) {
+                        ForEach(Self.disappearingOptions, id: \.days) { option in
+                            Button(option.title) {
+                                context.send(viewAction: .setDisappearingMessages(days: option.days))
+                            }
+                        }
+                        Button(L10n.actionCancel, role: .cancel) { }
+                    }
+            }
         }
+    }
+
+    /// Vault — retention window choices for the disappearing-messages menu.
+    private static let disappearingOptions: [(title: String, days: Int)] = [
+        ("Off", 0), ("1 giorno", 1), ("7 giorni", 7), ("30 giorni", 30), ("90 giorni", 90)
+    ]
+
+    private static func disappearingLabel(days: Int) -> String {
+        disappearingOptions.first { $0.days == days }?.title ?? "\(days) giorni"
     }
     
     private var peopleSection: some View {

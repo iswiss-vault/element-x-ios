@@ -195,6 +195,17 @@ class JoinedRoomProxy: JoinedRoomProxyProtocol {
         }
     }
 
+    // Vault — send/replace a state event (used for m.room.retention "disappearing messages").
+    func sendStateEvent(eventType: String, stateKey: String, content: String) async -> Result<Void, RoomProxyError> {
+        do {
+            _ = try await room.sendStateEventRaw(eventType: eventType, stateKey: stateKey, content: content)
+            return .success(())
+        } catch {
+            MXLog.error("Failed sending state event of type \(eventType): \(error)")
+            return .failure(.sdkError(error))
+        }
+    }
+
     func threadTimeline(eventID: String) async -> Result<TimelineProxyProtocol, RoomProxyError> {
         do {
             let sdkTimeline = try await room.timelineWithConfiguration(configuration: .init(focus: .thread(rootEventId: eventID),

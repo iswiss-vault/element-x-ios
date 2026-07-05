@@ -104,6 +104,10 @@ protocol JoinedRoomProxyProtocol: RoomProxyProtocol {
     /// to an `m.image`. A default lives in a protocol extension so generated mocks stay valid.
     func sendRawEvent(eventType: String, content: String) async -> Result<Void, RoomProxyError>
 
+    /// Surfaces the Rust SDK's `Room.sendStateEventRaw`; used to set `m.room.retention`
+    /// ("disappearing messages"). A default lives in a protocol extension so mocks stay valid.
+    func sendStateEvent(eventType: String, stateKey: String, content: String) async -> Result<Void, RoomProxyError>
+
     func threadListService() -> RoomThreadListServiceProxyProtocol
     
     func loadOrFetchEventDetails(for eventID: String) async -> Result<TimelineEvent, RoomProxyError>
@@ -246,6 +250,10 @@ extension JoinedRoomProxyProtocol {
 // Vault — default so Sourcery-generated mocks keep compiling without regeneration.
 extension JoinedRoomProxyProtocol {
     func sendRawEvent(eventType: String, content: String) async -> Result<Void, RoomProxyError> {
+        .failure(.eventNotFound)
+    }
+
+    func sendStateEvent(eventType: String, stateKey: String, content: String) async -> Result<Void, RoomProxyError> {
         .failure(.eventNotFound)
     }
 }
