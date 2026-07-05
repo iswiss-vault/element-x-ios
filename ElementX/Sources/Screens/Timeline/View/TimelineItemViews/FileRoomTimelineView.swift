@@ -56,18 +56,26 @@ struct FileRoomTimelineView: View {
 
     // MARK: - View once
 
+    private var fileViewOncePlaceholderText: String {
+        if timelineItem.isOutgoing {
+            return L10n.tr("Localizable", "timeline_view_once_placeholder")
+        }
+        return viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed") : L10n.tr("Localizable", "timeline_view_once_open")
+    }
+
     private var viewOnceBody: some View {
         TimelineStyler(timelineItem: timelineItem) {
             VStack(alignment: .leading, spacing: 4) {
                 Button {
-                    guard !viewOnceOpened, let key = viewOnceKey else { return }
+                    // The sender must not consume (and redact) their own view-once document.
+                    guard !viewOnceOpened, !timelineItem.isOutgoing, let key = viewOnceKey else { return }
                     ViewOnceStore.shared.markAsOpened(key)
                     context?.send(viewAction: .markViewOnceOpened(itemID: timelineItem.id))
                     context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
                 } label: {
                     HStack(spacing: 8) {
                         CompoundIcon(\.visibilityOff, size: .medium, relativeTo: .compound.bodyLG)
-                        Text(viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed") : L10n.tr("Localizable", "timeline_view_once_open"))
+                        Text(fileViewOncePlaceholderText)
                             .font(.compound.bodyMD)
                     }
                     .foregroundStyle(.compound.textSecondary)
@@ -75,7 +83,7 @@ struct FileRoomTimelineView: View {
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.plain)
-                .disabled(viewOnceOpened)
+                .disabled(viewOnceOpened || timelineItem.isOutgoing)
                 .accessibilityLabel(L10n.tr("Localizable", "timeline_view_once_placeholder"))
 
                 if let caption = ViewOnceMarker.strip(timelineItem.content.caption) {

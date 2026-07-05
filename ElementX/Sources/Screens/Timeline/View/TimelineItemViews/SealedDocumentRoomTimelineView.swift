@@ -44,25 +44,14 @@ struct SealedDocumentRoomTimelineView: View {
     }
 
     private var sealedFilePreview: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.tr("Localizable", "sealed_document"))
-                    .foregroundStyle(.compound.textPrimary)
-                    .font(.compound.bodyLG)
-                Text(isOpening ? L10n.tr("Localizable", "sealed_document_opening") : (timelineItem.content.caption ?? ""))
-                    .font(.compound.bodySM)
-                    .foregroundStyle(.compound.textSecondary)
-            }
-            .lineLimit(2)
-        } icon: {
-            // Vault — gold lock badge with a bordeaux icon (the brand gold + bordeaux pairing).
-            CompoundIcon(\.lockSolid, size: .medium, relativeTo: .body)
-                .foregroundColor(VaultPalette.bordeaux)
-                .scaledPadding(6)
-                .background(VaultPalette.gold, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-        }
-        .labelStyle(.custom(spacing: 8, alignment: .center))
-        .padding(.horizontal, 4)
+        // Styled like the "message removed" placeholder — a lock icon plus a single line of text at
+        // the normal body size, in the theme's placeholder colour so it stays legible in both light
+        // and dark (the old gold badge lost its text on a light background).
+        Label(isOpening ? L10n.tr("Localizable", "sealed_document_opening") : L10n.tr("Localizable", "sealed_document"),
+              icon: \.lockSolid,
+              iconSize: .small,
+              relativeTo: .compound.bodyLG)
+            .labelStyle(RoomTimelineViewPlaceholderLabelStyle())
     }
 
     private func open() async {

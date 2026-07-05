@@ -85,14 +85,16 @@ struct ImageRoomTimelineView: View {
 
     private var viewOncePlaceholder: some View {
         Button {
-            guard !viewOnceOpened, let key = viewOnceKey else { return }
+            // The sender must not consume (and redact) their own view-once media — that would make
+            // it vanish for the recipient before they ever opened it. They only see the label.
+            guard !viewOnceOpened, !timelineItem.isOutgoing, let key = viewOnceKey else { return }
             ViewOnceStore.shared.markAsOpened(key)
             context?.send(viewAction: .markViewOnceOpened(itemID: timelineItem.id))
             context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
         } label: {
             VStack(spacing: 8) {
                 CompoundIcon(\.visibilityOff, size: .medium, relativeTo: .compound.bodyLG)
-                Text(viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed") : L10n.tr("Localizable", "timeline_view_once_open"))
+                Text(placeholderText)
                     .font(.compound.bodySM)
                     .multilineTextAlignment(.center)
             }
@@ -103,8 +105,15 @@ struct ImageRoomTimelineView: View {
             .clipShape(RoundedRectangle(cornerRadius: hasMediaCaption ? 6 : 0))
         }
         .buttonStyle(.plain)
-        .disabled(viewOnceOpened)
+        .disabled(viewOnceOpened || timelineItem.isOutgoing)
         .accessibilityLabel(L10n.tr("Localizable", "timeline_view_once_placeholder"))
+    }
+
+    private var placeholderText: String {
+        if timelineItem.isOutgoing {
+            return L10n.tr("Localizable", "timeline_view_once_placeholder")
+        }
+        return viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed") : L10n.tr("Localizable", "timeline_view_once_open")
     }
     
     @ViewBuilder

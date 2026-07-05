@@ -84,16 +84,24 @@ struct VideoRoomTimelineView: View {
         }
     }
 
+    private var placeholderText: String {
+        if timelineItem.isOutgoing {
+            return L10n.tr("Localizable", "timeline_view_once_placeholder_video")
+        }
+        return viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed_video") : L10n.tr("Localizable", "timeline_view_once_open")
+    }
+
     private var viewOncePlaceholder: some View {
         Button {
-            guard !viewOnceOpened, let key = viewOnceKey else { return }
+            // The sender must not consume (and redact) their own view-once media.
+            guard !viewOnceOpened, !timelineItem.isOutgoing, let key = viewOnceKey else { return }
             ViewOnceStore.shared.markAsOpened(key)
             context?.send(viewAction: .markViewOnceOpened(itemID: timelineItem.id))
             context?.send(viewAction: .mediaTapped(itemID: timelineItem.id))
         } label: {
             VStack(spacing: 8) {
                 CompoundIcon(\.visibilityOff, size: .medium, relativeTo: .compound.bodyLG)
-                Text(viewOnceOpened ? L10n.tr("Localizable", "timeline_view_once_viewed_video") : L10n.tr("Localizable", "timeline_view_once_open"))
+                Text(placeholderText)
                     .font(.compound.bodySM)
                     .multilineTextAlignment(.center)
             }
@@ -104,7 +112,7 @@ struct VideoRoomTimelineView: View {
             .clipShape(RoundedRectangle(cornerRadius: hasMediaCaption ? 6 : 0))
         }
         .buttonStyle(.plain)
-        .disabled(viewOnceOpened)
+        .disabled(viewOnceOpened || timelineItem.isOutgoing)
         .accessibilityLabel(L10n.tr("Localizable", "timeline_view_once_placeholder_video"))
     }
 
