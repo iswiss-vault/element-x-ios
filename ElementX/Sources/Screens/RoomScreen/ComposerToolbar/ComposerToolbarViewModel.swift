@@ -604,9 +604,11 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
                 guard let self else { return }
                 switch action {
                 case .emojiSelected(let emoji):
-                    // Vault: keep the picker open so several emojis can be tapped in a row and pile
-                    // up in the message; the user dismisses it when done.
+                    // Vault: insert then close the picker. Keeping it open doesn't work on iOS —
+                    // the picker sheet steals first-responder from the composer, so insertText into
+                    // the formatting (wysiwyg) text view no-ops. Closing restores focus so it lands.
                     insertTextAtCursor(emoji)
+                    state.bindings.emojiPickerViewModel = nil
                 case .dismiss:
                     state.bindings.emojiPickerViewModel = nil
                 }
