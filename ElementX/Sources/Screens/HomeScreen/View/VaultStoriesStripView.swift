@@ -671,8 +671,9 @@ struct VaultStoryViewer: View {
     }
 
     private func advanceProgress() {
-        // Pause while replying or while a reaction burst is on screen, so the feedback is visible.
-        guard replyText.isEmpty, burstEmoji == nil else {
+        // Pause while replying, while a reaction burst is on screen, or while the user is reading
+        // the "seen by" / replies sheet — so the story doesn't advance out from under the stats.
+        guard replyText.isEmpty, burstEmoji == nil, !showSeenBySheet, !showCommentsSheet else {
             videoPlayer?.pause()
             return
         }
@@ -702,8 +703,13 @@ struct VaultStoryViewer: View {
         if pageIndex < pages.count - 1 {
             pageIndex += 1
             progress = 0
-        } else {
+        } else if allowsEngagement {
+            // Contact stories close when they finish; your own story instead holds on the last
+            // page so you can read who saw it and the reactions at your own pace (close with X).
             dismiss()
+        } else {
+            progress = 1
+            videoPlayer?.pause()
         }
     }
 
