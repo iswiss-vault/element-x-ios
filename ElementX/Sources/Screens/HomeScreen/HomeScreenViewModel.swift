@@ -476,8 +476,11 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
     }
     
     /// Vault: the hidden dossier sync room (see DossierSyncService) must never appear in the chat list.
+    /// The exact-id match via DossierRoomRegistry is the definitive guard; the name/topic/alias checks
+    /// catch the room even before its id is registered (the summary may lack topic/alias at first).
     private static func isDossierRoom(_ summary: RoomSummary) -> Bool {
-        summary.name == "Dossier" || summary.topic == "iswiss.dossier" || summary.canonicalAlias?.hasPrefix("#dossier_") == true
+        DossierRoomRegistry.shared.contains(summary.id) ||
+            summary.name == "Dossier" || summary.topic == "iswiss.dossier" || summary.canonicalAlias?.hasPrefix("#dossier_") == true
     }
 
     private func updateRooms() {

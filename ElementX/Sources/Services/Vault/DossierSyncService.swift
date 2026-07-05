@@ -126,6 +126,7 @@ final class DossierSyncService {
 
     private func resolveRoom() async -> String? {
         guard case let .success(resolved) = await clientProxy.resolveRoomAlias(alias) else { return nil }
+        DossierRoomRegistry.shared.register(resolved.roomId)
         return resolved.roomId
     }
 
@@ -139,7 +140,10 @@ final class DossierSyncService {
                                             userIDs: [],
                                             avatarURL: nil,
                                             aliasLocalPart: "\(Self.aliasPrefix)\(localpart)") {
-        case .success(let roomID): return roomID
+        case .success(let roomID):
+            // Record the id so the home screen hides the room from the very first update.
+            DossierRoomRegistry.shared.register(roomID)
+            return roomID
         case .failure: return nil
         }
     }
