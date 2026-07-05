@@ -604,8 +604,9 @@ final class ComposerToolbarViewModel: ComposerToolbarViewModelType, ComposerTool
                 guard let self else { return }
                 switch action {
                 case .emojiSelected(let emoji):
+                    // Vault: keep the picker open so several emojis can be tapped in a row and pile
+                    // up in the message; the user dismisses it when done.
                     insertTextAtCursor(emoji)
-                    state.bindings.emojiPickerViewModel = nil
                 case .dismiss:
                     state.bindings.emojiPickerViewModel = nil
                 }
