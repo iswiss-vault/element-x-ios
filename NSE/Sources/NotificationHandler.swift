@@ -101,6 +101,14 @@ nonisolated class NotificationHandler {
             return .processedShouldDiscard
         }
 
+        // iSwiss Vault: chats moved into the hidden dossier produce no notification of any kind —
+        // messages, mentions and call rings alike. This sits before the content dispatch so every
+        // event type in the room (rtcNotification included) is silenced.
+        if HiddenChatRegistry.contains(itemProxy.roomID) {
+            MXLog.info("Discarding notification from a hidden dossier chat")
+            return .processedShouldDiscard
+        }
+
         guard case let .timeline(event) = itemProxy.event else {
             return .shouldDisplay
         }

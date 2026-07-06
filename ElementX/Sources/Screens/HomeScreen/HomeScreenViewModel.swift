@@ -52,7 +52,13 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         super.init(initialViewState: .init(userID: userSession.clientProxy.userID,
                                            bindings: .init(filtersState: .init(appSettings: appSettings))),
                    mediaProvider: userSession.mediaProvider)
-        
+
+        // Vault: show the last known stories strip straight away so the rings aren't blank while the
+        // live snapshot rebuilds from sync.
+        if let cachedStories = vaultStoriesService.cachedSnapshot() {
+            state.vaultStories = cachedStories
+        }
+
         if appSettings.globalSearchEnabled, #available(iOS 26.0, *) {
             state.isRoomListSearchEnabled = false
         }
@@ -210,7 +216,28 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                 }
             }
             .store(in: &cancellables)
-        
+
+        // Vault: directory user search for the general chat search. Debounced, and only when the
+        // typed text is NOT a dossier code (so a secret code never reaches the server).
+        searchQuery
+            .removeDuplicates()
+            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .sink { [weak self] query in
+                guard let self else { return }
+                let term = query.trimmingCharacters(in: .whitespaces)
+                guard term.count >= 2, DossierService.shared.resolve(query) == nil else {
+                    self.state.vaultSearchUsers = []
+                    self.state.vaultSearchingUsers = false
+                    return
+                }
+                self.state.vaultSearchingUsers = true
+                Task {
+                    defer { self.state.vaultSearchingUsers = false }
+                    self.state.vaultSearchUsers = await self.searchDirectory(term)
+                }
+            }
+            .store(in: &cancellables)
+
         setupRoomListSubscriptions()
         
         updateRooms()
@@ -222,7 +249,6 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         switch viewAction {
         case .vaultStoriesRefresh:
             refreshVaultStories()
-            scheduleInitialStoriesRefreshIfNeeded()
         case .vaultPostStory(let imageData, let mimeType, let caption):
             state.vaultStoryUploading = true
             Task {
@@ -262,6 +288,50 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                                               mediaProvider: userSession.mediaProvider)
                 await sync.push()
                 DossierService.shared.lock()
+            }
+        case .vaultDossierChatsRefresh:
+            refreshDossierChats()
+        case .vaultDossierHideChat(let roomID):
+            HiddenChatRegistry.register(roomID)
+            refreshDossierChats()
+            updateRooms()
+        case .vaultDossierUnhideChat(let roomID):
+            HiddenChatRegistry.unregister(roomID)
+            refreshDossierChats()
+            updateRooms()
+        case .vaultDossierStartChat(let username):
+            Task {
+                let userID = Self.normalizedUserID(username, ownUserID: self.userSession.clientProxy.userID)
+                // Reuse the existing DM or create one, then hide it (same as Android's findDM ?? createDM).
+                var roomID: String?
+                if case let .success(existing?) = self.userSession.clientProxy.directRoomForUserID(userID) {
+                    roomID = existing
+                } else if case let .success(created) = await self.userSession.clientProxy.createDirectRoom(with: userID, expectedRoomName: nil) {
+                    roomID = created
+                }
+                if let roomID {
+                    HiddenChatRegistry.register(roomID)
+                    self.refreshDossierChats()
+                    self.updateRooms()
+                }
+            }
+        case .vaultStartDirectChat(let userID):
+            Task {
+                var roomID: String?
+                if case let .success(existing?) = self.userSession.clientProxy.directRoomForUserID(userID) {
+                    roomID = existing
+                } else if case let .success(created) = await self.userSession.clientProxy.createDirectRoom(with: userID, expectedRoomName: nil) {
+                    roomID = created
+                }
+                if let roomID {
+                    self.actionsSubject.send(.presentRoom(roomIdentifier: roomID))
+                }
+            }
+        case .vaultDossierSearchContacts(let query):
+            state.vaultDossierSearching = true
+            Task {
+                defer { self.state.vaultDossierSearching = false }
+                self.state.vaultDossierSearchResults = await self.searchDirectory(query)
             }
         case .vaultOpenDM(let userID):
             Task {
@@ -414,11 +484,18 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         
         roomSummaryProvider.roomListPublisher
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.updateRooms()
+            .sink { [weak self] rooms in
+                guard let self else { return }
+                updateRooms()
+                // Vault: fire the first stories refresh as soon as the room-list has content (the
+                // strip needs the DM partners to discover their rooms) rather than on a fixed timer.
+                if !rooms.isEmpty, !didPrefetchVaultStories {
+                    didPrefetchVaultStories = true
+                    refreshVaultStories()
+                }
             }
             .store(in: &cancellables)
-        
+
     }
     
     private func updateRoomListMode(with roomSummaryProviderState: RoomSummaryProviderState) {
@@ -454,18 +531,55 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         }
     }
     
-    private var isRefreshingVaultStories = false
-    private var didScheduleInitialStoriesRefresh = false
-    
-    private func scheduleInitialStoriesRefreshIfNeeded() {
-        guard !didScheduleInitialStoriesRefresh else { return }
-        didScheduleInitialStoriesRefresh = true
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.5))
-            self?.refreshVaultStories()
+    /// Vault: rebuilds the dossier chat tab's lists from the room summaries. Hidden rooms stay in
+    /// the summary provider (only the visible list filters them out), so both lists come from there.
+    private func refreshDossierChats() {
+        guard let roomSummaryProvider else { return }
+        let hidden = HiddenChatRegistry.all()
+        var hiddenChats = [VaultHiddenChatItem]()
+        var candidates = [VaultHiddenChatItem]()
+        for summary in roomSummaryProvider.roomListPublisher.value {
+            let item = VaultHiddenChatItem(roomID: summary.id, name: summary.name, avatarURL: summary.avatarURL)
+            if hidden.contains(summary.id) {
+                hiddenChats.append(item)
+            } else if !VaultStoriesService.isStoriesRoom(summary), !Self.isDossierRoom(summary) {
+                candidates.append(item)
+            }
         }
+        state.vaultDossierHiddenChats = hiddenChats
+        state.vaultDossierCandidateChats = candidates
     }
-    
+
+    /// "karen" → "@karen:<own server>"; full "@user:server" ids pass through untouched.
+    private static func normalizedUserID(_ raw: String, ownUserID: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).trimmingPrefix("@")
+        let withServer = trimmed.contains(":") ? String(trimmed) : "\(trimmed):\(ownUserID.drop { $0 != ":" }.dropFirst())"
+        return "@\(withServer)"
+    }
+
+    /// Contact lookup for Vault: a single homeserver with bare usernames. The Synapse directory only
+    /// returns users you already share a room with, so the reliable path is a direct profile lookup of
+    /// `@<typed>:<our server>`. The directory search is merged on top for display-name matches.
+    private func searchDirectory(_ query: String) async -> [VaultDossierContact] {
+        var found = [VaultDossierContact]()
+        var seen = Set<String>()
+        let ownID = userSession.clientProxy.userID
+        let candidate = Self.normalizedUserID(query, ownUserID: ownID)
+        if candidate != ownID, case let .success(profile) = await userSession.clientProxy.profile(for: candidate) {
+            found.append(VaultDossierContact(userID: profile.userID, displayName: profile.displayName, avatarURL: profile.avatarURL))
+            seen.insert(profile.userID)
+        }
+        if case let .success(results) = await userSession.clientProxy.searchUsers(searchTerm: query.trimmingCharacters(in: .whitespaces).trimmingPrefix("@").description, limit: 10) {
+            for user in results.results where user.userID != ownID && seen.insert(user.userID).inserted {
+                found.append(VaultDossierContact(userID: user.userID, displayName: user.displayName, avatarURL: user.avatarURL))
+            }
+        }
+        return found
+    }
+
+    private var isRefreshingVaultStories = false
+    private var didPrefetchVaultStories = false
+
     private func refreshVaultStories() {
         guard !isRefreshingVaultStories else { return }
         isRefreshingVaultStories = true
@@ -494,7 +608,8 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
         
         for summary in roomSummaryProvider.roomListPublisher.value {
             // Vault: stories and dossier rooms are infrastructure and must never show in the chat list.
-            if VaultStoriesService.isStoriesRoom(summary) || Self.isDossierRoom(summary) { continue }
+            // Chats moved into the hidden dossier are invisible too (list and search share this path).
+            if VaultStoriesService.isStoriesRoom(summary) || Self.isDossierRoom(summary) || HiddenChatRegistry.contains(summary.id) { continue }
             let room = HomeScreenRoom(summary: summary,
                                       roomListActivityVisibility: appSettings.roomListActivityVisibility,
                                       seenInvites: seenInvites)

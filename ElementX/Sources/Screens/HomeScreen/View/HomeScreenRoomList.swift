@@ -6,6 +6,7 @@
 // Please see LICENSE files in the repository root for full details.
 //
 
+import Compound
 import SwiftUI
 
 struct HomeScreenRoomList: View {
@@ -19,6 +20,55 @@ struct HomeScreenRoomList: View {
         // avoids glitches when focusing the search bar
         if !context.viewState.shouldHideRoomList {
             content
+            // Vault: directory users under the room results, to start a chat with someone you have
+            // no room with yet. The green check confirms the user exists.
+            vaultDirectoryUsers
+        }
+    }
+
+    @ViewBuilder private var vaultDirectoryUsers: some View {
+        if context.viewState.vaultSearchingUsers, context.viewState.vaultSearchUsers.isEmpty {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Ricerca utenti…").foregroundStyle(.compound.textSecondary)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+        } else if !context.viewState.vaultSearchUsers.isEmpty {
+            Text("Utenti trovati")
+                .font(.compound.bodySMSemibold)
+                .foregroundStyle(.compound.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.top, 8)
+            ForEach(context.viewState.vaultSearchUsers) { contact in
+                Button {
+                    context.send(viewAction: .vaultStartDirectChat(userID: contact.userID))
+                } label: {
+                    HStack(spacing: 12) {
+                        LoadableAvatarImage(url: contact.avatarURL,
+                                            name: contact.displayName,
+                                            contentID: contact.userID,
+                                            avatarSize: .custom(44),
+                                            mediaProvider: context.mediaProvider)
+                            .clipShape(.circle)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(contact.displayName ?? contact.userID)
+                                .font(.compound.bodyLG)
+                                .foregroundStyle(.compound.textPrimary)
+                                .lineLimit(1)
+                            Text(contact.userID)
+                                .font(.compound.bodySM)
+                                .foregroundStyle(.compound.textSecondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        CompoundIcon(\.checkCircleSolid, size: .small, relativeTo: .compound.bodyLG)
+                            .foregroundStyle(.compound.iconSuccessPrimary)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+            }
         }
     }
     

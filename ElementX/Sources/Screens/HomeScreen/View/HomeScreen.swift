@@ -34,7 +34,7 @@ struct HomeScreen: View {
             .toolbarBloom(hasSearchBar: true)
             .sentryTrace("\(Self.self)")
             .fullScreenCover(item: $context.dossierMode) { mode in
-                DossierScreen(mode: mode, userID: context.viewState.userID) {
+                DossierScreen(mode: mode, userID: context.viewState.userID, homeContext: context) {
                     context.dossierMode = nil
                     context.isSearchFieldFocused = false
                     context.send(viewAction: .vaultDossierClosed(mode: mode))

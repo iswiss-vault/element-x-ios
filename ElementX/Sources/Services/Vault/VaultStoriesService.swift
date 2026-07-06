@@ -73,6 +73,8 @@ struct VaultStoriesSnapshot: Equatable {
 
 // sourcery: AutoMockable
 protocol VaultStoriesServiceProtocol {
+    /// Last persisted strip for instant display at launch, before the live `snapshot()` completes.
+    func cachedSnapshot() -> VaultStoriesSnapshot?
     func snapshot() async -> VaultStoriesSnapshot
     func postStory(imageData: Data, mimeType: String, caption: String?) async -> Bool
     func postVideoStory(fileURL: URL, mimeType: String, duration: TimeInterval, caption: String?) async -> Bool
@@ -150,6 +152,7 @@ final class VaultStoriesService: VaultStoriesServiceProtocol {
         }
 
         snapshot.contacts = await loadedContacts
+        persist(snapshot)
         return snapshot
     }
 
@@ -452,6 +455,95 @@ final class VaultStoriesService: VaultStoriesServiceProtocol {
         guard timestamp.timeIntervalSince1970 > (stored[roomID] ?? 0) else { return }
         stored[roomID] = timestamp.timeIntervalSince1970
         UserDefaults.standard.set(stored, forKey: Self.seenDefaultsKey)
+    }
+
+    // MARK: - On-disk cache
+
+    /// The strip is rebuilt from the Matrix sync on every cold start, so the contacts' rings only
+    /// appear once the sliding-sync room-list is populated and each stories room paginated in — a
+    /// visible "loads late" gap. We persist the last snapshot per account and show it immediately at
+    /// launch (own ring too), then the live refresh replaces it. Media are stored as their mxc URL
+    /// and rebuilt via `MediaSourceProxy(url:)`; comments aren't cached (rings don't need them).
+    private struct CachedSnapshot: Codable {
+        struct Page: Codable {
+            let id: String
+            let eventID: String?
+            let url: String
+            let mimeType: String?
+            let caption: String?
+            let timestamp: Date
+            let isHighlighted: Bool
+            let isVideo: Bool
+            let duration: TimeInterval?
+        }
+
+        struct Contact: Codable {
+            let roomID: String
+            let authorID: String
+            let authorName: String?
+            let authorAvatarURL: URL?
+            let pages: [Page]
+            let seen: Bool
+        }
+
+        var myPages: [Page] = []
+        var myStoriesRoomID: String?
+        var contacts: [Contact] = []
+    }
+
+    private var cacheURL: URL? {
+        guard let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        let safeUserID = clientProxy.userID.replacingOccurrences(of: "[^A-Za-z0-9]", with: "_", options: .regularExpression)
+        return directory.appendingPathComponent("vault-stories-\(safeUserID).json")
+    }
+
+    /// Last persisted strip, ready to show at launch. Expired pages are dropped at read time so a
+    /// stale cache never surfaces a story that is no longer active.
+    func cachedSnapshot() -> VaultStoriesSnapshot? {
+        guard let cacheURL, let data = try? Data(contentsOf: cacheURL),
+              let cached = try? JSONDecoder().decode(CachedSnapshot.self, from: data) else { return nil }
+        let now = Date()
+
+        func decode(_ pages: [CachedSnapshot.Page]) -> [VaultStoryPage] {
+            pages.compactMap { page in
+                guard now.timeIntervalSince(page.timestamp) < Self.activeWindow || page.isHighlighted,
+                      let mediaURL = URL(string: page.url),
+                      let source = try? MediaSourceProxy(url: mediaURL, mimeType: page.mimeType) else { return nil }
+                return VaultStoryPage(id: page.id, eventID: page.eventID, source: source, caption: page.caption,
+                                      timestamp: page.timestamp, isHighlighted: page.isHighlighted, isVideo: page.isVideo, duration: page.duration)
+            }
+        }
+
+        var snapshot = VaultStoriesSnapshot()
+        snapshot.myStoriesRoomID = cached.myStoriesRoomID
+        snapshot.myPages = decode(cached.myPages)
+        snapshot.contacts = cached.contacts.compactMap { contact in
+            let pages = decode(contact.pages)
+            guard !pages.isEmpty else { return nil }
+            return VaultContactStory(roomID: contact.roomID, authorID: contact.authorID, authorName: contact.authorName,
+                                     authorAvatarURL: contact.authorAvatarURL, pages: pages, comments: [], seen: contact.seen)
+        }
+        return snapshot
+    }
+
+    private func persist(_ snapshot: VaultStoriesSnapshot) {
+        guard let cacheURL else { return }
+
+        func encode(_ pages: [VaultStoryPage]) -> [CachedSnapshot.Page] {
+            pages.map { page in
+                CachedSnapshot.Page(id: page.id, eventID: page.eventID, url: page.source.url?.absoluteString ?? "", mimeType: page.source.mimeType,
+                                    caption: page.caption, timestamp: page.timestamp, isHighlighted: page.isHighlighted, isVideo: page.isVideo, duration: page.duration)
+            }
+        }
+
+        let cached = CachedSnapshot(myPages: encode(snapshot.myPages),
+                                    myStoriesRoomID: snapshot.myStoriesRoomID,
+                                    contacts: snapshot.contacts.map { contact in
+                                        CachedSnapshot.Contact(roomID: contact.roomID, authorID: contact.authorID, authorName: contact.authorName,
+                                                               authorAvatarURL: contact.authorAvatarURL, pages: encode(contact.pages), seen: contact.seen)
+                                    })
+        guard let data = try? JSONEncoder().encode(cached) else { return }
+        try? data.write(to: cacheURL, options: .atomic)
     }
 
     private func joinedRoom(_ roomID: String) async -> JoinedRoomProxyProtocol? {

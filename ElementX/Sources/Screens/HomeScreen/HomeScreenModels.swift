@@ -62,6 +62,30 @@ enum HomeScreenViewAction {
     /// Vault: the dossier was closed — mirror the real vault to its sync room and lock it.
     case vaultDossierClosed(mode: DossierMode)
     case vaultToggleHighlight(roomID: String, eventID: String)
+    // Vault: hidden chats living inside the dossier (see HiddenChatRegistry).
+    case vaultDossierChatsRefresh
+    case vaultDossierHideChat(roomID: String)
+    case vaultDossierUnhideChat(roomID: String)
+    case vaultDossierStartChat(username: String)
+    case vaultDossierSearchContacts(query: String)
+    /// Start a DM from a directory user found in the general search (resolves + opens the room).
+    case vaultStartDirectChat(userID: String)
+}
+
+/// A chat shown in the dossier's hidden-chat tab (or offered as a candidate to move in).
+struct VaultHiddenChatItem: Identifiable, Equatable {
+    var id: String { roomID }
+    let roomID: String
+    let name: String
+    let avatarURL: URL?
+}
+
+/// A directory contact offered by the dossier's "Nuova conversazione" search.
+struct VaultDossierContact: Identifiable, Equatable {
+    var id: String { userID }
+    let userID: String
+    let displayName: String?
+    let avatarURL: URL?
 }
 
 enum HomeScreenRoomListMode: CustomStringConvertible {
@@ -104,6 +128,13 @@ enum HomeScreenSecurityBannerMode: Equatable {
 struct HomeScreenViewState: BindableState {
     var vaultStories = VaultStoriesSnapshot()
     var vaultStoryUploading = false
+    var vaultDossierHiddenChats: [VaultHiddenChatItem] = []
+    var vaultDossierCandidateChats: [VaultHiddenChatItem] = []
+    var vaultDossierSearchResults: [VaultDossierContact] = []
+    var vaultDossierSearching = false
+    // Directory users matching the general chat search (start a chat with someone you have no room with).
+    var vaultSearchUsers: [VaultDossierContact] = []
+    var vaultSearchingUsers = false
     let userID: String
     var userDisplayName: String?
     var userAvatarURL: URL?

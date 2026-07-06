@@ -20,6 +20,9 @@ struct DossierScreen: View {
     let mode: DossierMode
     /// The current Matrix user id — the salt for the portable, code-derived master key.
     let userID: String
+    /// Home context backing the hidden-chat tab (observed so the lists refresh live); the tab
+    /// itself only shows in the REAL vault.
+    @ObservedObject var homeContext: HomeScreenViewModel.Context
     let onClose: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
@@ -40,6 +43,13 @@ struct DossierScreen: View {
     @State private var renameText = ""
     @State private var pendingDelete: DossierEntry?
     @AppStorage("dossierListView") private var isListView = false
+
+    // Hidden-chat tab state (0 = Documenti, 1 = Chat).
+    @State private var section = 0
+    @State private var showAddChatSheet = false
+    @State private var showMoveSheet = false
+    @State private var newChatAlert = false
+    @State private var newChatUsername = ""
 
     private let service = DossierService.shared
     private let columns = [GridItem(.adaptive(minimum: 100), spacing: 8)]
@@ -146,7 +156,33 @@ struct DossierScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
-        } else if entries.isEmpty {
+        } else {
+            // Two clearly separated worlds: encrypted documents/notes and hidden chats.
+            VStack(spacing: 0) {
+                if mode == .real {
+                    Picker("Sezione", selection: $section) {
+                        Text("Documenti").tag(0)
+                        Text("Chat").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                }
+                if section == 1, mode == .real {
+                    chatSection(homeContext)
+                } else {
+                    documentsContent
+                }
+            }
+            .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
+            .onChange(of: section) { _, newValue in
+                if newValue == 1 { homeContext.send(viewAction: .vaultDossierChatsRefresh) }
+            }
+        }
+    }
+
+    @ViewBuilder private var documentsContent: some View {
+        if entries.isEmpty {
             VStack(spacing: 16) {
                 CompoundIcon(\.lockSolid, size: .custom(48), relativeTo: .title)
                     .foregroundStyle(.compound.iconSecondary)
@@ -175,6 +211,236 @@ struct DossierScreen: View {
                 .padding(8)
             }
             .background(Color.compound.bgCanvasDefault.ignoresSafeArea())
+        }
+    }
+
+    // MARK: - Hidden chats
+
+    /// The "Chat" tab: conversations that live only in here — hidden from the chat list and
+    /// search, silenced everywhere (no message or call notifications).
+    private func chatSection(_ homeContext: HomeScreenViewModel.Context) -> some View {
+        VStack(spacing: 0) {
+            // Clearly different from the Documents tab: an info banner + one primary button that
+            // opens a rich sheet (a raw menu under the button read as unfinished).
+            VStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    CompoundIcon(\.lockSolid, size: .xSmall, relativeTo: .compound.bodySM)
+                        .foregroundStyle(.compound.iconSecondary)
+                    Text("Chat riservate — nessuna notifica")
+                        .font(.compound.bodySM)
+                        .foregroundStyle(.compound.textSecondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(.compound.bgSubtleSecondary, in: RoundedRectangle(cornerRadius: 12))
+
+                Button { showAddChatSheet = true } label: {
+                    Label("Aggiungi chat", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.compound(.primary, size: .medium))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+
+            if homeContext.viewState.vaultDossierHiddenChats.isEmpty {
+                VStack(spacing: 16) {
+                    CompoundIcon(\.chatSolid, size: .custom(48), relativeTo: .title)
+                        .foregroundStyle(.compound.iconSecondary)
+                    Text("Le chat spostate qui spariscono dalla lista e non generano mai notifiche. Vivono solo dentro il dossier.")
+                        .font(.compound.bodyMD)
+                        .foregroundStyle(.compound.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(homeContext.viewState.vaultDossierHiddenChats) { chat in
+                        hiddenChatRow(chat, homeContext: homeContext)
+                    }
+                }
+                .listStyle(.plain)
+            }
+        }
+        .task { homeContext.send(viewAction: .vaultDossierChatsRefresh) }
+        .confirmationDialog("Aggiungi chat", isPresented: $showAddChatSheet, titleVisibility: .visible) {
+            Button("Sposta una chat esistente") { showMoveSheet = true }
+            Button("Nuova conversazione") {
+                newChatUsername = ""
+                newChatAlert = true
+            }
+            Button("Annulla", role: .cancel) { }
+        } message: {
+            Text("Scegli come aggiungere una chat riservata al dossier.")
+        }
+        .sheet(isPresented: $showMoveSheet) { moveChatSheet(homeContext) }
+        .sheet(isPresented: $newChatAlert) { newChatSheet(homeContext) }
+    }
+
+    /// Searchable contact picker with explicit states, so it's obvious whether the typed name
+    /// matches a real user (green check) or nothing was found.
+    private func newChatSheet(_ homeContext: HomeScreenViewModel.Context) -> some View {
+        let query = newChatUsername.trimmingCharacters(in: .whitespaces)
+        let results = homeContext.viewState.vaultDossierSearchResults
+        let searching = homeContext.viewState.vaultDossierSearching
+        return NavigationStack {
+            List {
+                if searching, results.isEmpty {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Ricerca in corso…").foregroundStyle(.compound.textSecondary)
+                    }
+                } else if !results.isEmpty {
+                    Section("Utenti trovati") {
+                        ForEach(results) { contact in
+                            Button { start(contact.userID, homeContext) } label: {
+                                contactRow(contact, verified: true, homeContext: homeContext)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                } else if query.count >= 2 {
+                    // No match: say it loudly, and offer the raw input as an explicit, unverified fallback.
+                    Section {
+                        Label("Nessun utente trovato per \"\(query)\"", systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.compound.textCriticalPrimary)
+                        Button { start(query, homeContext) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label("Avvia una chat con \"\(query)\"", systemImage: "person.badge.plus")
+                                Text("Controlla il nome utente e riprova")
+                                    .font(.compound.bodySM)
+                                    .foregroundStyle(.compound.textSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .searchable(text: $newChatUsername, placement: .navigationBarDrawer(displayMode: .always), prompt: "Cerca un nome utente")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .navigationTitle("Nuova conversazione")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annulla") { newChatAlert = false }
+                }
+            }
+            .task(id: newChatUsername) {
+                let query = newChatUsername.trimmingCharacters(in: .whitespaces)
+                guard query.count >= 2 else { return }
+                // Small debounce so we don't hit the directory on every keystroke.
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                homeContext.send(viewAction: .vaultDossierSearchContacts(query: query))
+            }
+        }
+    }
+
+    private func start(_ target: String, _ homeContext: HomeScreenViewModel.Context) {
+        newChatAlert = false
+        homeContext.send(viewAction: .vaultDossierStartChat(username: target))
+    }
+
+    /// A directory contact row; the green check confirms the user exists.
+    private func contactRow(_ contact: VaultDossierContact, verified: Bool, homeContext: HomeScreenViewModel.Context) -> some View {
+        HStack(spacing: 12) {
+            LoadableAvatarImage(url: contact.avatarURL,
+                                name: contact.displayName,
+                                contentID: contact.userID,
+                                avatarSize: .custom(40),
+                                mediaProvider: homeContext.mediaProvider)
+                .clipShape(.circle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(contact.displayName ?? contact.userID)
+                    .font(.compound.bodyLG)
+                    .foregroundStyle(.compound.textPrimary)
+                    .lineLimit(1)
+                Text(contact.userID)
+                    .font(.compound.bodySM)
+                    .foregroundStyle(.compound.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if verified {
+                CompoundIcon(\.checkCircleSolid, size: .small, relativeTo: .compound.bodyLG)
+                    .foregroundStyle(.compound.iconSuccessPrimary)
+            }
+        }
+        .contentShape(.rect)
+    }
+
+    private func hiddenChatRow(_ chat: VaultHiddenChatItem, homeContext: HomeScreenViewModel.Context) -> some View {
+        Button {
+            // Opening the room leaves (and locks) the dossier: re-entering needs the code again.
+            onClose()
+            homeContext.send(viewAction: .selectRoom(roomIdentifier: chat.roomID))
+        } label: {
+            HStack(spacing: 12) {
+                LoadableAvatarImage(url: chat.avatarURL,
+                                    name: chat.name,
+                                    contentID: chat.roomID,
+                                    avatarSize: .custom(44),
+                                    mediaProvider: homeContext.mediaProvider)
+                    .clipShape(.circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(chat.name)
+                        .font(.compound.bodyLG)
+                        .foregroundStyle(.compound.textPrimary)
+                        .lineLimit(1)
+                    Text("Chat riservata — nessuna notifica")
+                        .font(.compound.bodySM)
+                        .foregroundStyle(.compound.textSecondary)
+                }
+                Spacer()
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.compound.bgCanvasDefault)
+        .contextMenu {
+            Button("Rimuovi dal dossier", systemImage: "arrow.uturn.left") {
+                homeContext.send(viewAction: .vaultDossierUnhideChat(roomID: chat.roomID))
+            }
+        }
+    }
+
+    private func moveChatSheet(_ homeContext: HomeScreenViewModel.Context) -> some View {
+        NavigationStack {
+            List {
+                ForEach(homeContext.viewState.vaultDossierCandidateChats) { chat in
+                    Button {
+                        homeContext.send(viewAction: .vaultDossierHideChat(roomID: chat.roomID))
+                        showMoveSheet = false
+                    } label: {
+                        HStack(spacing: 12) {
+                            LoadableAvatarImage(url: chat.avatarURL,
+                                                name: chat.name,
+                                                contentID: chat.roomID,
+                                                avatarSize: .custom(40),
+                                                mediaProvider: homeContext.mediaProvider)
+                                .clipShape(.circle)
+                            Text(chat.name)
+                                .font(.compound.bodyLG)
+                                .foregroundStyle(.compound.textPrimary)
+                                .lineLimit(1)
+                            Spacer()
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("Sposta una chat nel dossier")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annulla") { showMoveSheet = false }
+                }
+            }
         }
     }
 
@@ -220,31 +486,36 @@ struct DossierScreen: View {
             Button("Chiudi") { onClose() }
         }
         ToolbarItem(placement: .primaryAction) {
-            Button {
-                isListView.toggle()
-            } label: {
-                Image(systemName: isListView ? "square.grid.2x2" : "list.bullet")
+            // The view toggle and add-menu belong to the Documents tab only.
+            if section == 0 {
+                Button {
+                    isListView.toggle()
+                } label: {
+                    Image(systemName: isListView ? "square.grid.2x2" : "list.bullet")
+                }
+                .accessibilityLabel(isListView ? "Vista griglia" : "Vista elenco")
             }
-            .accessibilityLabel(isListView ? "Vista griglia" : "Vista elenco")
         }
         ToolbarItem(placement: .primaryAction) {
-            Menu {
-                Button("Aggiungi foto", systemImage: "photo") { showPhotosPicker = true }
-                Button("Aggiungi file", systemImage: "doc") { showFileImporter = true }
-                Button("Nuova nota", systemImage: "square.and.pencil") { noteDraft = NoteDraft(id: nil, title: "", rtf: nil) }
-                if mode == .real {
-                    Divider()
-                    Button("Imposta codice principale") { codeText = ""; codeAlert = .real }
-                    Button("Imposta codice esca") { codeText = ""; codeAlert = .decoy }
-                    Button("Chiave di recupero") {
-                        let key = service.generateRecoveryKey()
-                        // Wrap the master key with the recovery-derived key too, so it opens the vault on a new device.
-                        service.setRecoveryKeyWrap(key, userID: userID)
-                        recoveryKey = key
+            if section == 0 {
+                Menu {
+                    Button("Aggiungi foto", systemImage: "photo") { showPhotosPicker = true }
+                    Button("Aggiungi file", systemImage: "doc") { showFileImporter = true }
+                    Button("Nuova nota", systemImage: "square.and.pencil") { noteDraft = NoteDraft(id: nil, title: "", rtf: nil) }
+                    if mode == .real {
+                        Divider()
+                        Button("Imposta codice principale") { codeText = ""; codeAlert = .real }
+                        Button("Imposta codice esca") { codeText = ""; codeAlert = .decoy }
+                        Button("Chiave di recupero") {
+                            let key = service.generateRecoveryKey()
+                            // Wrap the master key with the recovery-derived key too, so it opens the vault on a new device.
+                            service.setRecoveryKeyWrap(key, userID: userID)
+                            recoveryKey = key
+                        }
                     }
+                } label: {
+                    CompoundIcon(\.plus)
                 }
-            } label: {
-                CompoundIcon(\.plus)
             }
         }
     }
