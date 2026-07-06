@@ -191,14 +191,19 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                             // key bundle (a new phone), restore it from the hidden Matrix room first.
                             let userID = self.userSession.clientProxy.userID
                             Task {
+                                let sync = DossierSyncService(clientProxy: self.userSession.clientProxy,
+                                                              mediaProvider: self.userSession.mediaProvider)
                                 if !DossierService.shared.unlock(code: searchQuery, userID: userID) {
-                                    let sync = DossierSyncService(clientProxy: self.userSession.clientProxy,
-                                                                  mediaProvider: self.userSession.mediaProvider)
                                     if await sync.pull() {
                                         _ = DossierService.shared.unlock(code: searchQuery, userID: userID)
                                     }
                                 }
                                 self.state.bindings.dossierMode = mode
+                                // Merge the other phone's hidden-chat list on every open; the registry
+                                // isn't observable, so refresh the room list once ids arrive.
+                                await sync.pullHiddenChats()
+                                self.updateRooms()
+                                self.refreshDossierChats()
                             }
                         } else {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {

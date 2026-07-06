@@ -23,6 +23,7 @@ final class DossierSyncService {
     private static let filePrefix = "dfile_"
     private static let indexMarker = "dindex"
     private static let keybundleMarker = "dkeybundle"
+    private static let hiddenChatsMarker = "dhiddenchats"
 
     init(clientProxy: ClientProxyProtocol, mediaProvider: MediaProviderProtocol) {
         self.clientProxy = clientProxy
@@ -46,6 +47,14 @@ final class DossierSyncService {
         if let bundle = dossier.exportKeybundle() {
             await upload(marker: Self.keybundleMarker, data: bundle, to: joined)
         }
+        // Hidden-chat list: room ids moved into the dossier, encrypted with the master key so the
+        // (un-encrypted) room only holds ciphertext.
+        let hidden = HiddenChatRegistry.all()
+        if !hidden.isEmpty,
+           let json = try? JSONSerialization.data(withJSONObject: ["rooms": Array(hidden)]),
+           let sealed = dossier.encryptBytes(json) {
+            await upload(marker: Self.hiddenChatsMarker, data: sealed, to: joined)
+        }
     }
 
     /// Restores the room state into the local store (new-phone restore). Returns true if anything came back.
@@ -55,12 +64,32 @@ final class DossierSyncService {
         if artifacts.isEmpty { return false }
         if let source = artifacts[Self.keybundleMarker], let data = await download(source) { dossier.importKeybundle(data) }
         if let source = artifacts[Self.indexMarker], let data = await download(source) { dossier.importEncryptedIndex(data) }
+        // Hidden-chat list: merge the synced room ids into the local registry (union — hiding on
+        // either device wins). Best-effort: a decrypt failure must not abort the file restore.
+        if let source = artifacts[Self.hiddenChatsMarker], let data = await download(source),
+           let plain = dossier.decryptBytes(data),
+           let object = try? JSONSerialization.jsonObject(with: plain) as? [String: Any],
+           let rooms = object["rooms"] as? [String] {
+            for room in rooms { HiddenChatRegistry.register(room) }
+        }
         for (marker, source) in artifacts where marker.hasPrefix(Self.filePrefix) {
             if let data = await download(source) {
                 dossier.writeEncryptedBlob(id: String(marker.dropFirst(Self.filePrefix.count)), data: data)
             }
         }
         return true
+    }
+
+    /// Lightweight merge of just the hidden-chat list, so the two active phones stay in sync on
+    /// every dossier open without re-downloading files. Union only (hiding on either device wins).
+    func pullHiddenChats() async {
+        guard let roomID = await resolveRoom(), let joined = await joinedRoom(roomID) else { return }
+        guard let source = await latestArtifacts(in: joined)[Self.hiddenChatsMarker],
+              let data = await download(source),
+              let plain = dossier.decryptBytes(data),
+              let object = try? JSONSerialization.jsonObject(with: plain) as? [String: Any],
+              let rooms = object["rooms"] as? [String] else { return }
+        for room in rooms { HiddenChatRegistry.register(room) }
     }
 
     // MARK: - Room I/O
@@ -98,7 +127,7 @@ final class DossierSyncService {
         for event in await dossierEvents(in: room) {
             guard let file = event.fileContent else { continue }
             let marker = file.filename
-            if marker.hasPrefix(Self.filePrefix) || marker == Self.indexMarker || marker == Self.keybundleMarker {
+            if marker.hasPrefix(Self.filePrefix) || marker == Self.indexMarker || marker == Self.keybundleMarker || marker == Self.hiddenChatsMarker {
                 result[marker] = MediaSourceProxy(source: file.source, mimeType: "application/octet-stream")
             }
         }

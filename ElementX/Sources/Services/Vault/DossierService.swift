@@ -313,6 +313,19 @@ final class DossierService {
 
     func importEncryptedIndex(_ data: Data) { try? data.write(to: directory(.real).appending(component: "index.json")) }
 
+    /// Encrypt/decrypt arbitrary bytes with the real vault master key (used to sync the hidden-chat list).
+    func encryptBytes(_ plain: Data) -> Data? {
+        guard let key = symmetricKey(.real) else { return nil }
+        return try? AES.GCM.seal(plain, using: key).combined
+    }
+
+    func decryptBytes(_ payload: Data) -> Data? {
+        guard let key = symmetricKey(.real),
+              let box = try? AES.GCM.SealedBox(combined: payload),
+              let plain = try? AES.GCM.open(box, using: key) else { return nil }
+        return plain
+    }
+
     func delete(_ mode: DossierMode, id: String) {
         try? FileManager.default.removeItem(at: directory(mode).appending(component: "\(id).vault"))
         writeIndex(list(mode).filter { $0.id != id }, mode: mode)
