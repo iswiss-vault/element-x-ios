@@ -188,7 +188,10 @@ class StartChatScreenViewModel: StartChatScreenViewModelType, StartChatScreenVie
             case .success(let users):
                 state.usersSection = .init(type: .searchResult, users: users)
             case .failure:
-                break
+                // Vault: the directory is intentionally disabled, so a failed lookup with no
+                // profile match means "no such user" — surface the empty state so the search
+                // shows "Nessun utente trovato", same as the dossier.
+                state.usersSection = .init(type: .searchResult, users: [])
             }
         }
     }

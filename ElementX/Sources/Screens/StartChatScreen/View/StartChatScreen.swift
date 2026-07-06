@@ -132,11 +132,11 @@ struct StartChatScreen: View {
                                 mediaProvider: context.mediaProvider)
                 .clipShape(.circle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(user.displayName ?? user.userID)
+                Text(user.displayName ?? user.userID.withoutMatrixDomain)
                     .font(.compound.bodyLG)
                     .foregroundStyle(.compound.textPrimary)
                     .lineLimit(1)
-                Text(user.userID)
+                Text(user.userID.withoutMatrixDomain)
                     .font(.compound.bodySM)
                     .foregroundStyle(.compound.textSecondary)
                     .lineLimit(1)

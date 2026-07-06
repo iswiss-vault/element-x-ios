@@ -31,11 +31,7 @@ struct StartChatScreenViewState: BindableState {
     var isSearching: Bool {
         !bindings.searchQuery.isEmpty
     }
-    
-    var hasEmptySearchResults: Bool {
-        isSearching && usersSection.type == .searchResult && usersSection.users.isEmpty
-    }
-    
+
     var joinByAddressState: JoinByAddressState = .example
 }
 
