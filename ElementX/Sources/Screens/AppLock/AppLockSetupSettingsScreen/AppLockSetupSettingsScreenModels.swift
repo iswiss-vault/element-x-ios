@@ -20,12 +20,14 @@ struct AppLockSetupSettingsScreenViewState: BindableState {
     /// Whether App Lock is mandatory and can be disabled by the user.
     let isMandatory: Bool
     let biometryType: LABiometryType
+    /// iSwiss Vault — whether a duress PIN is currently set.
+    var hasDuressPIN = false
     var bindings: AppLockSetupSettingsScreenViewStateBindings
-    
+
     var supportsBiometrics: Bool {
         biometryType != .none
     }
-    
+
     var enableBiometricsTitle: String {
         L10n.screenAppLockSetupBiometricUnlockAllowTitle(biometryType.localizedString)
     }
@@ -34,6 +36,9 @@ struct AppLockSetupSettingsScreenViewState: BindableState {
 struct AppLockSetupSettingsScreenViewStateBindings {
     var enableBiometrics: Bool
     var alertInfo: AlertInfo<AppLockSetupSettingsScreenAlertType>?
+    /// iSwiss Vault — the duress PIN entry alert.
+    var presentDuressPINAlert = false
+    var duressPINText = ""
 }
 
 enum AppLockSetupSettingsScreenAlertType {
@@ -48,4 +53,8 @@ enum AppLockSetupSettingsScreenViewAction {
     case disable
     /// The user has toggled the biometrics setting.
     case enableBiometricsChanged
+    /// iSwiss Vault — confirm the duress PIN typed in the alert.
+    case confirmDuressPIN
+    /// iSwiss Vault — remove the stored duress PIN.
+    case removeDuressPIN
 }

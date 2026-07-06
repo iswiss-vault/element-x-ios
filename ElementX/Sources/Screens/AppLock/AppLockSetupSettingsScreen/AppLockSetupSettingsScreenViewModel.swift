@@ -13,16 +13,19 @@ typealias AppLockSetupSettingsScreenViewModelType = StateStoreViewModel<AppLockS
 
 class AppLockSetupSettingsScreenViewModel: AppLockSetupSettingsScreenViewModelType, AppLockSetupSettingsScreenViewModelProtocol {
     private let appLockService: AppLockServiceProtocol
+    private let duressPINStore: DuressPINStore
     private var actionsSubject: PassthroughSubject<AppLockSetupSettingsScreenViewModelAction, Never> = .init()
-    
+
     var actions: AnyPublisher<AppLockSetupSettingsScreenViewModelAction, Never> {
         actionsSubject.eraseToAnyPublisher()
     }
-    
-    init(appLockService: AppLockServiceProtocol) {
+
+    init(appLockService: AppLockServiceProtocol, duressPINStore: DuressPINStore = DuressPINStore()) {
         self.appLockService = appLockService
+        self.duressPINStore = duressPINStore
         super.init(initialViewState: AppLockSetupSettingsScreenViewState(isMandatory: appLockService.isMandatory,
                                                                          biometryType: appLockService.biometryType,
+                                                                         hasDuressPIN: duressPINStore.hasDuressPINCode,
                                                                          bindings: .init(enableBiometrics: appLockService.biometricUnlockEnabled)))
     }
     
@@ -38,7 +41,21 @@ class AppLockSetupSettingsScreenViewModel: AppLockSetupSettingsScreenViewModelTy
             showRemovePINAlert()
         case .enableBiometricsChanged:
             Task { await toggleBiometrics() }
+        case .confirmDuressPIN:
+            confirmDuressPIN()
+        case .removeDuressPIN:
+            duressPINStore.removeDuressPINCode()
+            state.hasDuressPIN = false
         }
+    }
+
+    /// iSwiss Vault — stores the duress PIN typed in the alert, if it's a valid 4-digit code.
+    private func confirmDuressPIN() {
+        let pin = state.bindings.duressPINText
+        state.bindings.duressPINText = ""
+        guard pin.count == 4, pin.allSatisfy(\.isNumber) else { return }
+        duressPINStore.setDuressPINCode(pin)
+        state.hasDuressPIN = true
     }
     
     // MARK: - Private

@@ -13,14 +13,16 @@ typealias AppLockScreenViewModelType = StateStoreViewModel<AppLockScreenViewStat
 
 class AppLockScreenViewModel: AppLockScreenViewModelType, AppLockScreenViewModelProtocol {
     private let appLockService: AppLockServiceProtocol
+    private let duressPINStore: DuressPINStore
     private var actionsSubject: PassthroughSubject<AppLockScreenViewModelAction, Never> = .init()
-    
+
     var actions: AnyPublisher<AppLockScreenViewModelAction, Never> {
         actionsSubject.eraseToAnyPublisher()
     }
-    
-    init(appLockService: AppLockServiceProtocol) {
+
+    init(appLockService: AppLockServiceProtocol, duressPINStore: DuressPINStore = DuressPINStore()) {
         self.appLockService = appLockService
+        self.duressPINStore = duressPINStore
         
         super.init(initialViewState: AppLockScreenViewState(bindings: .init()))
         
@@ -57,11 +59,19 @@ class AppLockScreenViewModel: AppLockScreenViewModelType, AppLockScreenViewModel
     // MARK: - Private
     
     private func submit(_ pinCode: String) {
-        guard appLockService.unlock(with: pinCode) else {
-            handleInvalidPIN()
+        if appLockService.unlock(with: pinCode) {
+            actionsSubject.send(.appUnlocked)
             return
         }
-        actionsSubject.send(.appUnlocked)
+        // Vault — duress PIN: a valid-looking alternative that, instead of unlocking, wipes the
+        // local session and lands on a clean login screen. Checked after the real PIN fails and
+        // triggered silently, so coercion reveals nothing.
+        if duressPINStore.isDuressPINCode(pinCode) {
+            state.bindings.pinCode = ""
+            forceLogout()
+            return
+        }
+        handleInvalidPIN()
     }
     
     private func handleForgotPIN() {
