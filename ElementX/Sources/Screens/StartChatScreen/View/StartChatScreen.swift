@@ -78,12 +78,88 @@ struct StartChatScreen: View {
     }
     
     /// The content shown in the form when a search query has been entered.
+    /// Vault: mirrors the dossier's new-chat effect — "Ricerca in corso…" while looking up, a
+    /// "Utenti trovati" section with a green check on confirmed users, or a red "non riconosciuto"
+    /// state with a fallback that starts a chat with the raw handle anyway.
     @ViewBuilder
     private var searchContent: some View {
-        if context.viewState.hasEmptySearchResults {
-            noResultsContent
+        let query = context.viewState.bindings.searchQuery.trimmingCharacters(in: .whitespaces)
+        let results = context.viewState.usersSection.users
+        let isSearchResult = context.viewState.usersSection.type == .searchResult
+
+        if context.viewState.isSearchInProgress, results.isEmpty {
+            searchingRow
+        } else if isSearchResult, !results.isEmpty {
+            foundUsersSection(results)
+        } else if isSearchResult, query.count >= 3 {
+            notFoundContent(query: query)
         } else {
             usersSection
+        }
+    }
+
+    private var searchingRow: some View {
+        Section {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Ricerca in corso…")
+                    .foregroundStyle(.compound.textSecondary)
+            }
+        }
+    }
+
+    private func foundUsersSection(_ users: [UserProfileProxy]) -> some View {
+        Section {
+            ForEach(users, id: \.userID) { user in
+                Button { context.send(viewAction: .selectUser(user)) } label: {
+                    foundUserRow(user)
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            Text("Utenti trovati")
+                .compoundListSectionHeader()
+        }
+    }
+
+    /// A confirmed directory match; the green check makes it clear the user exists.
+    private func foundUserRow(_ user: UserProfileProxy) -> some View {
+        HStack(spacing: 12) {
+            LoadableAvatarImage(url: user.avatarURL,
+                                name: user.displayName,
+                                contentID: user.userID,
+                                avatarSize: .user(on: .startChat),
+                                mediaProvider: context.mediaProvider)
+                .clipShape(.circle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(user.displayName ?? user.userID)
+                    .font(.compound.bodyLG)
+                    .foregroundStyle(.compound.textPrimary)
+                    .lineLimit(1)
+                Text(user.userID)
+                    .font(.compound.bodySM)
+                    .foregroundStyle(.compound.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            CompoundIcon(\.checkCircleSolid, size: .small, relativeTo: .compound.bodyLG)
+                .foregroundStyle(.compound.iconSuccessPrimary)
+        }
+        .contentShape(.rect)
+    }
+
+    private func notFoundContent(query: String) -> some View {
+        Section {
+            Label("Nessun utente trovato per \"\(query)\"", systemImage: "exclamationmark.circle")
+                .foregroundStyle(.compound.textCriticalPrimary)
+            Button { context.send(viewAction: .startChatWithHandle(query)) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Avvia una chat con \"\(query)\"", systemImage: "person.badge.plus")
+                    Text("Controlla il nome utente e riprova")
+                        .font(.compound.bodySM)
+                        .foregroundStyle(.compound.textSecondary)
+                }
+            }
         }
     }
     
@@ -129,15 +205,6 @@ struct StartChatScreen: View {
         } else {
             Section.empty
         }
-    }
-    
-    private var noResultsContent: some View {
-        Text(L10n.commonNoResults)
-            .font(.compound.bodyLG)
-            .foregroundColor(.compound.textSecondary)
-            .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
-            .accessibilityIdentifier(A11yIdentifiers.startChatScreen.searchNoResults)
     }
     
     private var toolbar: some ToolbarContent {

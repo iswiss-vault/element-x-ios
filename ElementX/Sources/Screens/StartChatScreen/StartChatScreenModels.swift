@@ -24,7 +24,10 @@ struct StartChatScreenViewState: BindableState {
     let userID: String
     var bindings = StartChatScreenViewStateBindings()
     var usersSection: UserDiscoverySection = .init(type: .suggestions, users: [])
-    
+    /// Vault: true while a directory lookup is in flight, so the search shows "Ricerca in corso…"
+    /// (mirrors the dossier's new-chat search effect).
+    var isSearchInProgress = false
+
     var isSearching: Bool {
         !bindings.searchQuery.isEmpty
     }
@@ -52,6 +55,9 @@ enum StartChatScreenViewAction {
     case createRoom
     case createDM(user: UserProfileProxy)
     case selectUser(UserProfileProxy)
+    /// Vault: start a DM with the raw typed handle when the directory found no match
+    /// (the "Avvia una chat con «…»" fallback, same as the dossier).
+    case startChatWithHandle(String)
     case joinRoomByAddress
     case openRoomDirectorySearch
 }

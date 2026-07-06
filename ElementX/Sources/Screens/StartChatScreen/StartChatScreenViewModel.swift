@@ -83,6 +83,9 @@ class StartChatScreenViewModel: StartChatScreenViewModelType, StartChatScreenVie
             }
         case .createDM(let user):
             Task { await createDirectRoom(user: user) }
+        case .startChatWithHandle(let handle):
+            let userID = Self.normalizedUserID(handle, ownUserID: userSession.clientProxy.userID)
+            Task { await createDirectRoom(user: UserProfileProxy(userID: userID)) }
         case .joinRoomByAddress:
             joinRoomByAddress()
         case .openRoomDirectorySearch:
@@ -168,15 +171,19 @@ class StartChatScreenViewModel: StartChatScreenViewModelType, StartChatScreenVie
     
     private func fetchUsers() {
         guard context.searchQuery.count >= 3 else {
+            state.isSearchInProgress = false
             state.usersSection = .init(type: .suggestions, users: suggestedUsers)
             return
         }
-        
+
+        state.isSearchInProgress = true
         fetchUsersTask = Task {
             let result = await userDiscoveryService.searchProfiles(with: context.searchQuery)
-            
+
             guard !Task.isCancelled else { return }
-            
+
+            state.isSearchInProgress = false
+
             switch result {
             case .success(let users):
                 state.usersSection = .init(type: .searchResult, users: users)
@@ -184,6 +191,14 @@ class StartChatScreenViewModel: StartChatScreenViewModelType, StartChatScreenVie
                 break
             }
         }
+    }
+
+    /// Vault: build a full Matrix ID from a bare handle typed in the search field, using our own
+    /// homeserver — same rule as the dossier's new-chat fallback so both behave identically.
+    private static func normalizedUserID(_ raw: String, ownUserID: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).trimmingPrefix("@")
+        let withServer = trimmed.contains(":") ? String(trimmed) : "\(trimmed):\(ownUserID.drop { $0 != ":" }.dropFirst())"
+        return "@\(withServer)"
     }
     
     private func createDirectRoom(user: UserProfileProxy) async {
