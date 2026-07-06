@@ -40,11 +40,27 @@ struct HomeScreenContent: View {
                         Text(L10n.commonLoading)
                     }
                 case .empty:
-                    HomeScreenEmptyStateLayout(minHeight: geometry.size.height) {
-                        topSection
-                        
-                        HomeScreenEmptyStateView(context: context)
-                            .layoutPriority(1)
+                    // Vault: a search that matches no rooms flips the list to "empty" — but it may
+                    // still match directory users to start a new chat with, so show them instead of
+                    // the empty state (otherwise the found-users section would never appear).
+                    if context.viewState.vaultSearchingUsers || !context.viewState.vaultSearchUsers.isEmpty {
+                        LazyVStack(spacing: 0) {
+                            Section {
+                                HomeScreenRoomList(context: context)
+                            } header: {
+                                topSection
+                            }
+                        }
+                        .roomListSearchable(isEnabled: context.viewState.isRoomListSearchEnabled,
+                                            isSearchFieldFocused: $context.isSearchFieldFocused,
+                                            searchQuery: $context.searchQuery)
+                    } else {
+                        HomeScreenEmptyStateLayout(minHeight: geometry.size.height) {
+                            topSection
+
+                            HomeScreenEmptyStateView(context: context)
+                                .layoutPriority(1)
+                        }
                     }
                 case .rooms:
                     LazyVStack(spacing: 0) {
