@@ -46,7 +46,7 @@ final class DossierService {
 
     // MARK: - Codes
 
-    private func normalize(_ code: String) -> String {
+    private nonisolated static func normalize(_ code: String) -> String {
         code.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
@@ -68,18 +68,18 @@ final class DossierService {
 
     func setRecoveryHash(_ code: String) {
         // Store the normalised form so the key can be typed case/hyphen-insensitively (matches Android).
-        try? keychain.set(hash(normalize(code)), key: Key.recoveryHash)
+        try? keychain.set(hash(Self.normalize(code)), key: Key.recoveryHash)
     }
 
     /// Resolves a typed search string. Returns the vault to open, or nil to keep searching.
     func resolve(_ typed: String) -> DossierMode? {
-        let normalized = normalize(typed)
+        let normalized = Self.normalize(typed)
         if normalized.isEmpty { return nil }
 
         let realHash = try? keychain.getString(Key.realHash)
         // Bootstrap: before any real code is set, the phrase "iswiss" opens the real vault so the
         // user can configure a code from inside.
-        if realHash == nil, normalized == normalize(Self.bootstrapPhrase) {
+        if realHash == nil, normalized == Self.normalize(Self.bootstrapPhrase) {
             return .real
         }
         let typedHash = hash(typed.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -130,11 +130,11 @@ final class DossierService {
 
     func lock() { realMasterKey = nil }
 
-    private static let pbkdf2Iterations: UInt32 = 210_000
+    private nonisolated static let pbkdf2Iterations: UInt32 = 210_000
 
     /// Derives a 256-bit key-encryption key from the code (or recovery key) for this user. The salt
     /// is deterministic — SHA-256 of the user id — so the same code reproduces the KEK on any device.
-    private func deriveKEK(code: String, userID: String) -> SymmetricKey {
+    private nonisolated static func deriveKEK(code: String, userID: String) -> SymmetricKey {
         let password = Array(code.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
         let salt = Array(SHA256.hash(data: Data(("iswiss-vault-dossier-kdf-v1:" + userID).utf8)))
         var derived = [UInt8](repeating: 0, count: 32)
@@ -151,7 +151,7 @@ final class DossierService {
         return SymmetricKey(data: Data(derived))
     }
 
-    private func kekFromRecovery(_ recoveryKey: String, userID: String) -> SymmetricKey {
+    private nonisolated static func kekFromRecovery(_ recoveryKey: String, userID: String) -> SymmetricKey {
         deriveKEK(code: normalize(recoveryKey), userID: userID)
     }
 
@@ -194,7 +194,7 @@ final class DossierService {
         } else {
             return false
         }
-        guard let wrap = try? AES.GCM.seal(master.rawData, using: deriveKEK(code: code, userID: userID)).combined else { return false }
+        guard let wrap = try? AES.GCM.seal(master.rawData, using: Self.deriveKEK(code: code, userID: userID)).combined else { return false }
         bundle[Key.wrapByCode] = wrap.base64EncodedString()
         writeKeybundle(bundle)
         realMasterKey = master
@@ -205,7 +205,7 @@ final class DossierService {
     @discardableResult
     func setRecoveryKeyWrap(_ recoveryKey: String, userID: String) -> Bool {
         guard let master = realMasterKey,
-              let wrap = try? AES.GCM.seal(master.rawData, using: kekFromRecovery(recoveryKey, userID: userID)).combined else { return false }
+              let wrap = try? AES.GCM.seal(master.rawData, using: Self.kekFromRecovery(recoveryKey, userID: userID)).combined else { return false }
         var bundle = readKeybundle()
         bundle[Key.wrapByRecovery] = wrap.base64EncodedString()
         writeKeybundle(bundle)
@@ -216,18 +216,41 @@ final class DossierService {
     @discardableResult
     func unlock(code: String, userID: String) -> Bool {
         let bundle = readKeybundle()
-        if let master = unwrap(bundle[Key.wrapByCode], using: deriveKEK(code: code, userID: userID)) {
+        if let master = Self.unwrap(bundle[Key.wrapByCode], using: Self.deriveKEK(code: code, userID: userID)) {
             realMasterKey = master
             return true
         }
-        if let master = unwrap(bundle[Key.wrapByRecovery], using: kekFromRecovery(code, userID: userID)) {
+        if let master = Self.unwrap(bundle[Key.wrapByRecovery], using: Self.kekFromRecovery(code, userID: userID)) {
             realMasterKey = master
             return true
         }
         return false
     }
 
-    private func unwrap(_ base64: String?, using kek: SymmetricKey) -> SymmetricKey? {
+    /// Like `unlock(code:userID:)`, but runs the deliberately slow PBKDF2 (210k iterations)
+    /// off the main actor so opening the dossier never freezes the UI.
+    func unlockOffMain(code: String, userID: String) async -> Bool {
+        let bundle = readKeybundle()
+        guard let master = await Self.deriveMasterKey(code: code,
+                                                      userID: userID,
+                                                      wrapByCode: bundle[Key.wrapByCode],
+                                                      wrapByRecovery: bundle[Key.wrapByRecovery]) else { return false }
+        realMasterKey = master
+        return true
+    }
+
+    @concurrent
+    private nonisolated static func deriveMasterKey(code: String,
+                                                    userID: String,
+                                                    wrapByCode: String?,
+                                                    wrapByRecovery: String?) async -> SymmetricKey? {
+        if let master = unwrap(wrapByCode, using: deriveKEK(code: code, userID: userID)) {
+            return master
+        }
+        return unwrap(wrapByRecovery, using: kekFromRecovery(code, userID: userID))
+    }
+
+    private nonisolated static func unwrap(_ base64: String?, using kek: SymmetricKey) -> SymmetricKey? {
         guard let base64, let combined = Data(base64Encoded: base64),
               let box = try? AES.GCM.SealedBox(combined: combined),
               let raw = try? AES.GCM.open(box, using: kek) else { return nil }

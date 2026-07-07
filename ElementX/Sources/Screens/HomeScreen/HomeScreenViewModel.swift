@@ -193,14 +193,18 @@ class HomeScreenViewModel: HomeScreenViewModelType, HomeScreenViewModelProtocol 
                             Task {
                                 let sync = DossierSyncService(clientProxy: self.userSession.clientProxy,
                                                               mediaProvider: self.userSession.mediaProvider)
-                                if !DossierService.shared.unlock(code: searchQuery, userID: userID) {
-                                    if await sync.pull() {
-                                        _ = DossierService.shared.unlock(code: searchQuery, userID: userID)
+                                // Skip the deliberately slow KDF when the session still holds the master
+                                // key; otherwise derive it off the main actor so typing the code never
+                                // freezes the UI while the dossier opens.
+                                if !DossierService.shared.isRealUnlocked {
+                                    if !(await DossierService.shared.unlockOffMain(code: searchQuery, userID: userID)),
+                                       await sync.pull() {
+                                        _ = await DossierService.shared.unlockOffMain(code: searchQuery, userID: userID)
                                     }
                                 }
                                 self.state.bindings.dossierMode = mode
-                                // Merge the other phone's hidden-chat list on every open; the registry
-                                // isn't observable, so refresh the room list once ids arrive.
+                                // Merge the other phone's hidden-chat list after navigation: opening the
+                                // dossier must not wait for the network.
                                 await sync.pullHiddenChats()
                                 self.updateRooms()
                                 self.refreshDossierChats()
