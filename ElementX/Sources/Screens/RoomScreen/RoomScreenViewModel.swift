@@ -271,6 +271,10 @@ class RoomScreenViewModel: RoomScreenViewModelType, RoomScreenViewModelProtocol 
     }
     
     private func updateVerificationBadge() async {
+        // Vault: expose the DM peer id for the gold KYC-verified seal, independently of E2E identity.
+        if roomProxy.infoPublisher.value.isDM {
+            state.dmRecipientID = roomProxy.membersPublisher.value.first(where: { $0.userID != roomProxy.ownUserID })?.userID
+        }
         guard roomProxy.infoPublisher.value.isDM,
               let dmRecipient = roomProxy.membersPublisher.value.first(where: { $0.userID != roomProxy.ownUserID }),
               case let .success(userIdentity) = await clientProxy.userIdentity(for: dmRecipient.userID, fallBackToServer: true) else {

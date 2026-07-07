@@ -27,6 +27,10 @@ struct AvatarHeaderView<Footer: View>: View {
     private let title: String
     private let subtitle: String?
     private let badges: [Badge]
+    /// Vault: user id shown by this header (user profiles and DM details) — drives the gold KYC seal.
+    private var vaultUserID: String?
+    @ObservedObject private var verifiedRegistry = VaultVerifiedRegistry.shared
+    @State private var showVaultCertificate = false
     
     private let avatarSize: Avatars.Size
     private let mediaProvider: MediaProviderProtocol?
@@ -40,13 +44,17 @@ struct AvatarHeaderView<Footer: View>: View {
          @ViewBuilder footer: @escaping () -> Footer) {
         avatarInfo = .room(room.avatar)
         title = room.name ?? room.id
-        
+
         if let roomAlias = room.canonicalAlias {
             subtitle = roomAlias
         } else if room.isDirect, case let .heroes(heroes) = room.avatar, heroes.count == 1 {
             subtitle = heroes[0].userID
         } else {
             subtitle = nil
+        }
+
+        if room.isDirect, case let .heroes(heroes) = room.avatar, heroes.count == 1 {
+            vaultUserID = heroes[0].userID
         }
         
         self.avatarSize = avatarSize
@@ -74,6 +82,7 @@ struct AvatarHeaderView<Footer: View>: View {
         avatarInfo = .room(.heroes([dmRecipientProfile, UserProfileProxy(member: accountOwner)]))
         title = dmRecipientProfile.displayName ?? dmRecipientProfile.userID.withoutMatrixDomain
         subtitle = dmRecipientProfile.displayName == nil ? nil : dmRecipientProfile.userID.withoutMatrixDomain
+        vaultUserID = dmRecipientProfile.userID
         
         avatarSize = .user(on: .dmDetails)
         self.mediaProvider = mediaProvider
@@ -108,6 +117,7 @@ struct AvatarHeaderView<Footer: View>: View {
         avatarInfo = .user(user)
         title = user.displayName ?? user.userID.withoutMatrixDomain
         subtitle = user.displayName == nil ? nil : user.userID.withoutMatrixDomain
+        vaultUserID = user.userID
         
         self.avatarSize = avatarSize
         self.mediaProvider = mediaProvider
@@ -213,11 +223,30 @@ struct AvatarHeaderView<Footer: View>: View {
             Spacer()
                 .frame(height: 9)
             
-            Text(title)
-                .foregroundColor(.compound.textPrimary)
-                .font(.compound.headingMDBold)
-                .multilineTextAlignment(.center)
-                .textSelection(.enabled)
+            HStack(spacing: 6) {
+                Text(title)
+                    .foregroundColor(.compound.textPrimary)
+                    .font(.compound.headingMDBold)
+                    .multilineTextAlignment(.center)
+                    .textSelection(.enabled)
+
+                // Vault: gold seal for KYC-verified users; tapping it opens the certificate.
+                if let vaultUserID, verifiedRegistry.isVerified(vaultUserID) {
+                    Button {
+                        showVaultCertificate = true
+                    } label: {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.compound.headingMDBold)
+                            .foregroundStyle(VaultPalette.gold)
+                    }
+                    .accessibilityLabel("Profilo verificato")
+                }
+            }
+            .sheet(isPresented: $showVaultCertificate) {
+                if let vaultUserID, let info = verifiedRegistry.info(for: vaultUserID) {
+                    VaultVerifiedCertificateSheet(userID: vaultUserID, info: info)
+                }
+            }
             
             if let subtitle {
                 Text(subtitle)

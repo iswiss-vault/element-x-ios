@@ -89,7 +89,10 @@ struct TimelineItemBubbledStylerView<Content: View>: View {
                     Text(timelineItem.sender.displayName ?? timelineItem.sender.id.withoutMatrixDomain)
                         .font(.compound.bodySMSemibold)
                         .foregroundColor(.compound.decorativeColor(for: timelineItem.sender.id).text)
-                    
+
+                    // Vault: gold seal for KYC-verified senders, outside the name text (anti-spoof).
+                    VaultVerifiedBadge(userID: timelineItem.sender.id, font: .compound.bodySMSemibold)
+
                     if timelineItem.sender.displayName != nil, timelineItem.sender.isDisplayNameAmbiguous {
                         Text(timelineItem.sender.id)
                             .font(.compound.bodyXS)

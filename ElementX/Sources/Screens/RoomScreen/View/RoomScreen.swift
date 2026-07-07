@@ -294,6 +294,7 @@ struct RoomScreen: View {
                            roomAvatar: context.viewState.roomAvatar,
                            dmRecipientVerificationState: context.viewState.dmRecipientVerificationState,
                            roomHistorySharingState: context.viewState.roomHistorySharingState,
+                           vaultVerifiedUserID: context.viewState.dmRecipientID,
                            mediaProvider: context.mediaProvider) {
                 context.send(viewAction: .displayRoomDetails)
             }

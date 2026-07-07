@@ -132,10 +132,14 @@ struct StartChatScreen: View {
                                 mediaProvider: context.mediaProvider)
                 .clipShape(.circle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(user.displayName ?? user.userID.withoutMatrixDomain)
-                    .font(.compound.bodyLG)
-                    .foregroundStyle(.compound.textPrimary)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(user.displayName ?? user.userID.withoutMatrixDomain)
+                        .font(.compound.bodyLG)
+                        .foregroundStyle(.compound.textPrimary)
+                        .lineLimit(1)
+                    // Vault: gold seal for KYC-verified users in search results.
+                    VaultVerifiedBadge(userID: user.userID, font: .compound.bodyLG)
+                }
                 Text(user.userID.withoutMatrixDomain)
                     .font(.compound.bodySM)
                     .foregroundStyle(.compound.textSecondary)

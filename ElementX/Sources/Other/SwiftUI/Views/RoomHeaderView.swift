@@ -16,6 +16,8 @@ struct RoomHeaderView: View {
     let roomAvatar: RoomAvatar
     var dmRecipientVerificationState: UserIdentityVerificationState?
     var roomHistorySharingState: RoomHistorySharingState?
+    /// Vault: DM peer id — shows the gold KYC-verified seal when they're in the registry.
+    var vaultVerifiedUserID: String?
     
     let mediaProvider: MediaProviderProtocol?
     
@@ -61,6 +63,10 @@ struct RoomHeaderView: View {
                     }
                 }
                 
+                if let vaultVerifiedUserID {
+                    VaultVerifiedBadge(userID: vaultVerifiedUserID, font: .compound.bodyMDSemibold)
+                }
+
                 if let dmRecipientVerificationState {
                     VerificationBadge(verificationState: dmRecipientVerificationState, size: .xSmall, relativeTo: .compound.bodyMDSemibold)
                 }

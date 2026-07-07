@@ -43,6 +43,8 @@ struct RoomScreenViewState: BindableState {
     var roomTitle = ""
     var roomAvatar: RoomAvatar
     var dmRecipientVerificationState: UserIdentityVerificationState?
+    /// Vault: DM peer id, drives the gold KYC-verified seal in the room header.
+    var dmRecipientID: String?
     
     var lastScrollDirection: ScrollDirection?
     // This is used to control the banner

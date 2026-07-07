@@ -41,7 +41,10 @@ struct RoomMembersListScreenMemberCell: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    
+
+                    // Vault: gold seal for KYC-verified members.
+                    VaultVerifiedBadge(userID: listEntry.member.id, font: .compound.bodyLG)
+
                     VerificationBadge(verificationState: listEntry.verificationState)
                     
                     if let role {

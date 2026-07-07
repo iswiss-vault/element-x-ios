@@ -59,7 +59,10 @@ class UserDetailsEditScreenViewModel: UserDetailsEditScreenViewModelType, UserDe
             await self.clientProxy.loadUserAvatarURL()
             await self.clientProxy.loadUserDisplayName()
             state.canEditAvatar = await clientProxy.capabilities.canChangeAvatar()
+            // Vault: KYC-verified users have their legal name locked (the server reconciler
+            // would revert any change anyway) — hide the option instead of letting it silently fail.
             state.canEditDisplayName = await clientProxy.capabilities.canChangeDisplayName()
+                && !VaultVerifiedRegistry.shared.isVerified(clientProxy.userID)
         }
     }
     
