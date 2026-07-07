@@ -15,6 +15,9 @@ struct HomeScreen: View {
     @ObservedObject var context: HomeScreenViewModel.Context
     
     @State private var scrollViewAdapter = ScrollViewAdapter()
+
+    @ObservedObject private var verifiedRegistry = VaultVerifiedRegistry.shared
+    @State private var showVaultCertificate = false
     
     @Namespace private var navigationTransitionNamespace
     private enum NavigationTransitionSourceID {
@@ -40,6 +43,11 @@ struct HomeScreen: View {
                     context.send(viewAction: .vaultDossierClosed(mode: mode))
                 }
             }
+            .sheet(isPresented: $showVaultCertificate) {
+                if let info = verifiedRegistry.info(for: context.viewState.userID) {
+                    VaultVerifiedCertificateSheet(userID: context.viewState.userID, info: info)
+                }
+            }
             .sheet(item: $context.spaceFiltersViewModel) { vm in
                 ChatsSpaceFiltersScreen(context: vm.context)
                     .navigationTransition(.zoom(sourceID: NavigationTransitionSourceID.spaceFilters,
@@ -59,6 +67,25 @@ struct HomeScreen: View {
     
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        // Vault: your own gold seal next to the screen title — tap opens the certificate.
+        // Hidden when a space is selected: the title is the space name and the seal would
+        // read as "verified space".
+        if context.viewState.selectedSpaceFilter == nil, verifiedRegistry.isVerified(context.viewState.userID) {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.compound.bodyLGSemibold)
+                        .foregroundStyle(Color.compound.textPrimary)
+                    Button {
+                        showVaultCertificate = true
+                    } label: {
+                        VaultVerifiedBadge(userID: context.viewState.userID, font: .system(size: 15))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+
         ToolbarItem(placement: .navigationBarLeading) {
             settingsButton
                 .buttonStyle(.borderless)
@@ -102,15 +129,6 @@ struct HomeScreen: View {
                 .accessibilityIdentifier(A11yIdentifiers.homeScreen.userAvatar)
                 .clipShape(.circle)
                 .overlayBadge(10, isBadged: context.viewState.requiresExtraAccountSetup)
-                // Vault: gold seal on a bordeaux disc (avatars are often gold-toned, gold-on-gold would vanish).
-                .overlay(alignment: .bottomTrailing) {
-                    VaultVerifiedBadge(userID: context.viewState.userID, font: .system(size: 8))
-                        .padding(2)
-                        .background(Circle().fill(VaultPalette.bordeaux))
-                        .background(Circle().fill(Color.compound.bgCanvasDefault).padding(-1))
-                        .offset(x: 2, y: 2)
-                }
-                .compositingGroup()
         }
         .accessibilityLabel(L10n.commonSettings)
     }
