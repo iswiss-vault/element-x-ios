@@ -12,7 +12,11 @@ import SwiftUI
 
 struct SettingsScreen: View {
     let context: SettingsScreenViewModel.Context
-    
+
+    // Vault: own KYC-verified certificate card.
+    @ObservedObject private var verifiedRegistry = VaultVerifiedRegistry.shared
+    @State private var showVaultCertificate = false
+
     private var shouldHideManageAccountSection: Bool {
         context.viewState.accountProfileURL == nil &&
             !context.viewState.showBlockedUsers &&
@@ -22,6 +26,8 @@ struct SettingsScreen: View {
     var body: some View {
         Form {
             userSection
+
+            vaultVerifiedSection
 
             inviteSection
 
@@ -45,6 +51,54 @@ struct SettingsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(context.viewState.navigationBarVisibility, for: .navigationBar)
         .toolbar { toolbar }
+        .sheet(isPresented: $showVaultCertificate) {
+            if let info = verifiedRegistry.info(for: context.viewState.userID) {
+                VaultVerifiedCertificateSheet(userID: context.viewState.userID, info: info)
+            }
+        }
+    }
+
+    // Vault: gold card telling the user their own profile is KYC-verified; tap opens the certificate.
+    @ViewBuilder
+    private var vaultVerifiedSection: some View {
+        if let info = verifiedRegistry.info(for: context.viewState.userID) {
+            Section {
+                ListRow(kind: .custom {
+                    Button {
+                        showVaultCertificate = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.title2)
+                                .foregroundStyle(VaultPalette.gold)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Profilo verificato")
+                                    .font(.compound.bodyLGSemibold)
+                                    .foregroundColor(.compound.textPrimary)
+                                Text(vaultVerifiedSubtitle(for: info))
+                                    .font(.compound.bodySM)
+                                    .foregroundColor(.compound.textSecondary)
+                            }
+
+                            Spacer()
+
+                            ListRowAccessory.navigationLink
+                        }
+                        .padding(.horizontal, ListRowPadding.horizontal)
+                        .padding(.vertical, 12)
+                    }
+                })
+                .listRowBackground(VaultPalette.gold.opacity(0.12))
+            }
+        }
+    }
+
+    private func vaultVerifiedSubtitle(for info: VaultVerifiedInfo) -> String {
+        guard let date = try? Date(info.verifiedAt, strategy: .iso8601) else {
+            return "Identità certificata da iSwiss"
+        }
+        return "Identità certificata da iSwiss · \(date.formatted(date: .abbreviated, time: .omitted))"
     }
     
     private var userSection: some View {
