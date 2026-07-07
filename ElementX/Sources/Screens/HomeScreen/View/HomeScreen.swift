@@ -102,10 +102,12 @@ struct HomeScreen: View {
                 .accessibilityIdentifier(A11yIdentifiers.homeScreen.userAvatar)
                 .clipShape(.circle)
                 .overlayBadge(10, isBadged: context.viewState.requiresExtraAccountSetup)
-                // Vault: gold seal on your own avatar when your profile is KYC-verified.
+                // Vault: gold seal on a bordeaux disc (avatars are often gold-toned, gold-on-gold would vanish).
                 .overlay(alignment: .bottomTrailing) {
-                    VaultVerifiedBadge(userID: context.viewState.userID, font: .system(size: 11))
-                        .background(Circle().fill(Color.compound.bgCanvasDefault).padding(-1.5))
+                    VaultVerifiedBadge(userID: context.viewState.userID, font: .system(size: 8))
+                        .padding(2)
+                        .background(Circle().fill(VaultPalette.bordeaux))
+                        .background(Circle().fill(Color.compound.bgCanvasDefault).padding(-1))
                         .offset(x: 2, y: 2)
                 }
                 .compositingGroup()
