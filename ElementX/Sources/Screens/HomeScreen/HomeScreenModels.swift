@@ -253,7 +253,10 @@ struct HomeScreenRoom: Identifiable, Equatable {
     let name: String
     
     let isDirect: Bool
-    
+
+    /// Vault: mxid of the DM counterpart, used for the KYC-verified gold seal in the room list.
+    var dmRecipientID: String?
+
     let isHighlighted: Bool
     
     let isFavourite: Bool
@@ -340,6 +343,7 @@ extension HomeScreenRoom {
                   hasUnreads: summary.hasUnreadMessages,
                   name: summary.name,
                   isDirect: summary.isDirect,
+                  dmRecipientID: summary.isDirect && summary.heroes.count == 1 ? summary.heroes.first?.userID : nil,
                   isHighlighted: isHighlighted,
                   isFavourite: summary.isFavourite,
                   timestamp: summary.lastMessageDate?.formattedMinimal(),

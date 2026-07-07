@@ -74,12 +74,19 @@ struct HomeScreenRoomCell: View {
     
     private var header: some View {
         HStack(alignment: .top, spacing: 16) {
-            Text(room.name)
-                .font(headerFont)
-                .foregroundColor(.compound.textPrimary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            
+            HStack(spacing: 4) {
+                Text(room.name)
+                    .font(headerFont)
+                    .foregroundColor(.compound.textPrimary)
+                    .lineLimit(1)
+
+                // Vault: gold seal next to the name for DMs with a KYC-verified contact.
+                if let dmRecipientID = room.dmRecipientID {
+                    VaultVerifiedBadge(userID: dmRecipientID, font: headerFont)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
             if let timestamp = room.timestamp {
                 Text(timestamp)
                     .font(room.isHighlighted ? .compound.bodySMSemibold : .compound.bodySM)
